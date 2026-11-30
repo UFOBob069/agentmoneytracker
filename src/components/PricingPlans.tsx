@@ -33,7 +33,7 @@ export default function PricingPlans({ onPlanSelect, loading = false }: PricingP
           <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
           </svg>
-          Data encrypted and SOC 2-ready (Firebase)
+          Manage your subscription in Settings
         </div>
       </div>
 
@@ -111,7 +111,7 @@ export default function PricingPlans({ onPlanSelect, loading = false }: PricingP
           {selectedPlan === 'yearly' && (
             <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
               <span className="bg-green-500 text-white px-4 py-1 rounded-full text-sm font-medium">
-                Save 22%
+                Save $9.65 annually
               </span>
             </div>
           )}
@@ -119,7 +119,7 @@ export default function PricingPlans({ onPlanSelect, loading = false }: PricingP
           <div className="text-center">
             <h3 className="text-2xl font-bold text-gray-900 mb-2">Yearly</h3>
             <div className="mb-4">
-              <span className="text-4xl font-bold text-gray-900">$49</span>
+              <span className="text-4xl font-bold text-gray-900">$49.99</span>
               <span className="text-gray-600 ml-2">/year</span>
             </div>
             <p className="text-gray-600 mb-6">Best value for long-term use</p>
@@ -131,7 +131,7 @@ export default function PricingPlans({ onPlanSelect, loading = false }: PricingP
               </li>
               <li className="flex items-center">
                 <span className="text-green-500 mr-3">✅</span>
-                Save 22% vs. monthly
+                Save $9.65 annually vs. monthly
               </li>
               <li className="flex items-center">
                 <span className="text-green-500 mr-3">✅</span>

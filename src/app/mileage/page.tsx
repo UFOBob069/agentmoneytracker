@@ -2,9 +2,11 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { db, auth } from "../../firebase";
-import { collection, addDoc, query, where, onSnapshot, Timestamp, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { collection, getDoc, addDoc, query, where, onSnapshot, Timestamp, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
-import SubscriptionGuard from "../../components/SubscriptionGuard";
+import LedgerExport from "../../components/LedgerExport";
+import {entrySaved} from "../../components/Funnel";
+import {localDay,mileageRate} from "../../lib/ledger";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
@@ -74,29 +76,7 @@ async function getMiles(begin: string, end: string) {
 }
 
 // Utility function to convert array of objects to CSV
-function arrayToCSV(items: MileageEntry[]): string {
-  if (!items.length) return '';
-  const replacer = (key: string, value: unknown) => (value === null || value === undefined ? '' : value);
-  const header = Object.keys(items[0]);
-  const csv = [
-    header.join(','),
-    ...items.map(row =>
-      header.map(fieldName => JSON.stringify(row[fieldName], replacer)).join(',')
-    ),
-  ].join('\r\n');
-  return csv;
-}
 
-function downloadCSV(data: MileageEntry[], filename: string) {
-  const csv = arrayToCSV(data);
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  window.URL.revokeObjectURL(url);
-}
 
 export default function MileagePage() {
   const [mileageEntries, setMileageEntries] = useState<MileageEntry[]>([]);
@@ -104,6 +84,20 @@ export default function MileagePage() {
   const [user, setUser] = useState<unknown>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [trackingMethod, setTrackingMethod] = useState<'address' | 'odometer'>('address');
+  const [timeZone,setTimeZone]=useState<string>();
+  const dateTouched=useRef(false);
+  useEffect(()=>{
+    if(!user)return;
+    let current=true;
+    getDoc(doc(db,'userProfiles',(user as {uid:string}).uid)).then(snap=>{
+      const zone=snap.data()?.timezone;
+      if(!current||!zone)return;
+      const date=localDay(new Date(),zone);
+      setTimeZone(zone);
+      if(!dateTouched.current)setForm(f=>({...f,date,costPerMile:String(mileageRate(date)??'')}));
+    }).catch(()=>{});
+    return ()=>{current=false;};
+  },[user]);
   const [form, setForm] = useState({
     beginAddress: "",
     endAddress: "",
@@ -111,9 +105,9 @@ export default function MileagePage() {
     odometerEnd: "",
     roundTrip: false,
     miles: "",
-    costPerMile: "0.67",
+    costPerMile: String(mileageRate(localDay()) ?? ""),
     deal: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: localDay(),
     notes: "",
   });
   const [error, setError] = useState("");
@@ -166,10 +160,12 @@ export default function MileagePage() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
+    if(name==="date"||name==="costPerMile")dateTouched.current=true;
     
     setForm((f) => ({ 
       ...f, 
-      [name]: type === "checkbox" ? checked : value 
+      [name]: type === "checkbox" ? checked : value,
+      ...(name === "date" ? {costPerMile: String(mileageRate(value) ?? "")} : {})
     }));
 
     if (name === "beginAddress") {
@@ -186,7 +182,7 @@ export default function MileagePage() {
       }, 300);
       setCalculatedMiles(null);
     }
-    if (name === "roundTrip") {
+    if (["roundTrip","odometerStart","odometerEnd"].includes(name)) {
       setCalculatedMiles(null);
     }
   };
@@ -258,8 +254,9 @@ export default function MileagePage() {
       
       if (miles == null) throw new Error("Could not calculate miles.");
       
-      const costPerMile = parseFloat(form.costPerMile) || 0.67;
-      const totalCost = miles * costPerMile;
+      const costPerMile = parseFloat(form.costPerMile);
+      if (!Number.isFinite(costPerMile) || costPerMile < 0) throw new Error("Enter a valid rate for this trip.");
+      const totalCost = Math.round(miles * costPerMile * 100) / 100;
 
       const mileageData: Partial<MileageEntry> = {
         userId: (user as { uid: string }).uid,
@@ -282,7 +279,9 @@ export default function MileagePage() {
         mileageData.odometerEnd = parseFloat(form.odometerEnd);
       }
 
-      await addDoc(collection(db, "mileage"), mileageData);
+      const entry = await addDoc(collection(db, "mileage"), mileageData);
+      entrySaved("mileage",entry.id);
+      dateTouched.current=false;
       
       setForm({ 
         beginAddress: "", 
@@ -291,9 +290,9 @@ export default function MileagePage() {
         odometerEnd: "",
         roundTrip: false, 
         miles: "", 
-        costPerMile: "0.67", 
+        costPerMile: String(mileageRate(localDay(new Date(),timeZone)) ?? ""),
         deal: "", 
-        date: new Date().toISOString().slice(0, 10), 
+        date: localDay(new Date(),timeZone),
         notes: "" 
       });
       setCalculatedMiles(null);
@@ -331,12 +330,11 @@ export default function MileagePage() {
       const docRef = doc(db, "mileage", editingEntry.id);
       const toNumber = (val: string | number | undefined) => typeof val === 'number' ? val : parseFloat(val || '0') || 0;
       await updateDoc(docRef, {
-        beginAddress: editForm.beginAddress,
-        endAddress: editForm.endAddress,
+        ...(editingEntry.odometerStart == null ? {beginAddress: editForm.beginAddress || "", endAddress: editForm.endAddress || ""} : {}),
         roundTrip: !!editForm.roundTrip,
         miles: toNumber(editForm.miles),
         costPerMile: toNumber(editForm.costPerMile),
-        totalCost: toNumber(editForm.totalCost),
+        totalCost: Math.round(toNumber(editForm.miles)*toNumber(editForm.costPerMile)*100)/100,
         deal: editForm.deal || "",
         date: editForm.date || "",
         notes: editForm.notes || "",
@@ -376,9 +374,10 @@ export default function MileagePage() {
   }
 
   return (
-    <SubscriptionGuard>
+    <>
       <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="max-w-7xl mx-auto px-4 py-8">
+          {mileageEntries.some(row=>row.date && mileageRate(row.date)!==undefined && row.costPerMile!==mileageRate(row.date)) && <p className="notice">Some trips use a different rate from the IRS business rate for their date. Review them in Mileage History before exporting. Custom rates can be intentional.</p>}
           {/* Header Section */}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
@@ -387,12 +386,7 @@ export default function MileagePage() {
                 <p className="text-gray-600 text-lg">Log and track your business mileage</p>
               </div>
               <div className="flex items-center gap-3">
-                <button
-                  onClick={() => downloadCSV(mileageEntries, 'mileage.csv')}
-                  className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-                >
-                  📥 Download CSV
-                </button>
+                <LedgerExport filename="mileage.csv" rows={mileageEntries} columns={[["date", "Trip date"], ["beginAddress", "From"], ["endAddress", "To"], ["roundTrip", "Round trip"], ["odometerStart", "Start odometer"], ["odometerEnd", "End odometer"], ["miles", "Miles"], ["costPerMile", "Rate per mile"], ["totalCost", "Mileage deduction"], ["deal", "Deal"], ["notes", "Notes"]]}/>
                 <button
                   onClick={() => router.push('/dashboard')}
                   className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
@@ -587,12 +581,12 @@ export default function MileagePage() {
                     name="costPerMile" 
                     value={form.costPerMile} 
                     onChange={handleChange} 
-                    step="0.01" 
+                    step="any"
                     min="0" 
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
                     required 
                   />
-                  <p className="text-xs text-gray-500 mt-1">Current IRS rate: $0.67/mile</p>
+                  <p className="text-xs text-gray-500 mt-1">{mileageRate(form.date) === undefined ? "Enter a rate for this trip date." : "IRS business rate for this date: $" + mileageRate(form.date) + "/mile"}</p>
                 </div>
                 
                 <div>
@@ -698,7 +692,7 @@ export default function MileagePage() {
                     <tr key={entry.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3 text-gray-600">{String(entry.date ?? "")}</td>
                       <td className="px-4 py-3">
-                        {entry.odometerStart && entry.odometerEnd ? (
+                        {entry.odometerStart != null && entry.odometerEnd != null ? (
                           <div className="text-sm">
                             <div className="font-medium">🚗 Odometer</div>
                             <div className="text-gray-600">
@@ -713,12 +707,12 @@ export default function MileagePage() {
                             </div>
                           </div>
                         )}
-                        {entry.roundTrip && !entry.odometerStart && (
+                        {entry.roundTrip && entry.odometerStart == null && (
                           <div className="text-xs text-blue-600 font-medium mt-1">Round Trip</div>
                         )}
                       </td>
                       <td className="px-4 py-3 font-semibold text-blue-600">{(entry.miles || 0).toFixed(1)}</td>
-                      <td className="px-4 py-3 text-gray-600">${(entry.costPerMile || 0).toFixed(2)}</td>
+                      <td className="px-4 py-3 text-gray-600">${(entry.costPerMile || 0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td>
                       <td className="px-4 py-3 font-semibold text-green-600">${(entry.totalCost || 0).toFixed(2)}</td>
                       <td className="px-4 py-3 text-gray-600">{String(entry.deal ?? "") || "-"}</td>
                       <td className="px-4 py-3 text-gray-600 max-w-xs truncate" title={String(entry.notes ?? "")}>
@@ -770,13 +764,13 @@ export default function MileagePage() {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Begin Address</label>
-                  <input type="text" name="beginAddress" value={editForm.beginAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
+                  <input type="text" name="beginAddress" disabled={editingEntry.odometerStart != null} value={editForm.beginAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">End Address</label>
-                  <input type="text" name="endAddress" value={editForm.endAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
+                  <input type="text" name="endAddress" disabled={editingEntry.odometerStart != null} value={editForm.endAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
                 </div>
-                {!editingEntry.odometerStart && (
+                {editingEntry.odometerStart == null && (
                   <div className="flex items-center gap-3">
                     <input type="checkbox" name="roundTrip" checked={!!editForm.roundTrip} onChange={handleEditChange} id="editRoundTrip" className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500" />
                     <label htmlFor="editRoundTrip" className="text-sm font-medium text-gray-700">Round Trip</label>
@@ -784,15 +778,15 @@ export default function MileagePage() {
                 )}
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Miles</label>
-                  <input type="number" name="miles" value={editForm.miles || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <input type="number" min="0" step="any" name="miles" value={editForm.miles || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Cost per Mile</label>
-                  <input type="number" name="costPerMile" value={editForm.costPerMile || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <input type="number" step="any" min="0" name="costPerMile" value={editForm.costPerMile ?? ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Total Cost</label>
-                  <input type="number" name="totalCost" value={editForm.totalCost || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <input type="number" readOnly name="totalCost" value={(Number(editForm.costPerMile||0)*Number(editForm.miles||0)).toFixed(2)} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-2">Deal</label>
@@ -813,6 +807,6 @@ export default function MileagePage() {
           </div>
         )}
       </main>
-    </SubscriptionGuard>
+    </>
   );
-} 
+}

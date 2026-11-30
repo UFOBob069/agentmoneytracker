@@ -48,7 +48,7 @@ export const PRICING = {
     trialDays: 30,
   },
   YEARLY: {
-    price: 4900, // $49.00 in cents
+    price: 4999, // $49.00 in cents
     interval: 'year',
     trialDays: 30,
   },

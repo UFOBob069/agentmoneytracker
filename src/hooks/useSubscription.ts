@@ -1,92 +1,81 @@
-import { useState, useEffect } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '../firebase';
-import { UserSubscription } from '../lib/stripe';
-
+import { useEffect, useState } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db } from "../firebase";
+import type { UserSubscription } from "../lib/stripe";
+function asDate(value: unknown): Date | undefined {
+  if (!value) return;
+  const parsed =
+    typeof value === "object" &&
+    "toDate" in value &&
+    typeof value.toDate === "function"
+      ? value.toDate()
+      : new Date(value as string | number);
+  return Number.isFinite(parsed.getTime()) ? parsed : undefined;
+}
 export function useSubscription() {
-  const [subscription, setSubscription] = useState<UserSubscription | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<User | null>(null);
-
+  const [user, setUser] = useState<User | null>(null),
+    [subscription, setSubscription] = useState<UserSubscription | null>(null),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState("");
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      if (!user) {
-        setSubscription(null);
-        setLoading(false);
-      }
+    let stop: (() => void) | undefined;
+    const off = onAuthStateChanged(auth, (account) => {
+      stop?.();
+      setUser(account);
+      setSubscription(null);
+      setError("");
+      setLoading(!!account);
+      if (account)
+        stop = onSnapshot(
+          doc(db, "userSubscriptions", account.uid),
+          (snap) => {
+            const data = snap.data();
+            if (data) {
+              const interval = data.planType;
+              setSubscription({
+                ...data,
+                planType:
+                  interval === "year"
+                    ? "yearly"
+                    : interval === "month"
+                      ? "monthly"
+                      : interval,
+                currentPeriodEnd: asDate(data.currentPeriodEnd),
+                trialEnd: asDate(data.trialEnd),
+              } as UserSubscription);
+            } else setSubscription(null);
+            setLoading(false);
+          },
+          () => {
+            setError(
+              "Your subscription could not be checked. Please refresh to retry.",
+            );
+            setLoading(false);
+          },
+        );
     });
-
-    return () => unsubscribeAuth();
+    return () => {
+      off();
+      stop?.();
+    };
   }, []);
-
-  useEffect(() => {
-    if (!user) return;
-
-    const userRef = doc(db, 'userSubscriptions', user.uid);
-    const unsubscribe = onSnapshot(userRef, (doc) => {
-      if (doc.exists()) {
-        const data = doc.data() as UserSubscription;
-        setSubscription({
-          ...data,
-          createdAt: data.createdAt instanceof Date ? data.createdAt : new Date(data.createdAt),
-          updatedAt: data.updatedAt instanceof Date ? data.updatedAt : new Date(data.updatedAt),
-          currentPeriodStart: data.currentPeriodStart ? new Date(data.currentPeriodStart) : undefined,
-          currentPeriodEnd: data.currentPeriodEnd ? new Date(data.currentPeriodEnd) : undefined,
-          trialStart: data.trialStart ? new Date(data.trialStart) : undefined,
-          trialEnd: data.trialEnd ? new Date(data.trialEnd) : undefined,
-        });
-      } else {
-        setSubscription(null);
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [user]);
-
-  const isInTrial = (): boolean => {
-    if (!subscription) return false;
-    return subscription.status === 'trialing';
-  };
-
-  const getDaysLeftInTrial = (): number => {
-    if (!subscription?.trialEnd) return 0;
-    
-    const now = new Date();
-    const trialEnd = new Date(subscription.trialEnd);
-    const diffTime = trialEnd.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    return Math.max(0, diffDays);
-  };
-
-  const getSubscriptionStatus = (): string => {
-    if (!subscription) return 'No subscription';
-    
-    switch (subscription.status) {
-      case 'trialing':
-        const daysLeft = getDaysLeftInTrial();
-        return daysLeft > 0 ? `Trial (${daysLeft} days left)` : 'Trial expired';
-      case 'active':
-        return 'Active';
-      case 'past_due':
-        return 'Payment past due';
-      case 'canceled':
-        return 'Canceled';
-      case 'unpaid':
-        return 'Payment failed';
-      default:
-        return subscription.status;
-    }
-  };
-
+  const active =
+    subscription?.status === "active" || subscription?.status === "trialing";
   return {
+    user,
     subscription,
+    active,
     loading,
-    isInTrial,
-    getDaysLeftInTrial,
-    getSubscriptionStatus,
+    error,
+    isInTrial: () => subscription?.status === "trialing",
+    getDaysLeftInTrial: () =>
+      Math.max(
+        0,
+        Math.ceil(
+          ((subscription?.trialEnd?.getTime() ?? 0) - Date.now()) / 86400000,
+        ),
+      ),
+    getSubscriptionStatus: () => subscription?.status ?? "No subscription",
   };
-} 
+}

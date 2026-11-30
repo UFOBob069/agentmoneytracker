@@ -15,6 +15,7 @@ export default function SubscriptionStatus() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization:'Bearer '+await auth.currentUser.getIdToken(),
         },
         body: JSON.stringify({
           userId: auth.currentUser.uid,
@@ -147,7 +148,7 @@ export default function SubscriptionStatus() {
           <div className="flex justify-between items-center py-2">
             <span className="text-gray-600">Plan:</span>
             <span className="font-semibold text-gray-900 capitalize">
-              {subscription.planType} ({subscription.planType === 'monthly' ? '$4.97/month' : '$49/year'})
+              {subscription.planType} ({subscription.planType === 'monthly' ? '$4.97/month' : '$49.99/year'})
             </span>
           </div>
         )}

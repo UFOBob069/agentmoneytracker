@@ -1,11 +1,20 @@
-import { NextResponse } from 'next/server';
-
+import { NextResponse } from "next/server";
 export function middleware() {
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
 }
-
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    "/dashboard/:path*",
+    "/deals/:path*",
+    "/expenses/:path*",
+    "/mileage/:path*",
+    "/settings/:path*",
+    "/signin",
+    "/signup",
+    "/welcome",
+    "/subscription-required",
+    "/checkout/:path*",
   ],
-}; 
+};

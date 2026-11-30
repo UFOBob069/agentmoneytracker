@@ -4,15 +4,19 @@ import { useRouter } from "next/navigation";
 import { db, auth } from "../../firebase";
 import { collection, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, getDocs } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
-import { useSubscription } from "../../hooks/useSubscription";
+import CashPlan,{type PlanData} from "../../components/CashPlan";
+import Link from "next/link";
 
 interface UserProfile {
+  cashPlan?: PlanData;
+  emergencyFund?: number;
   userId: string;
   startOfCommissionYear: Timestamp;
   commissionPercent: number | string; // Agent's commission percentage on total deal
   companySplitPercent: number | string; // Company's percentage
   companySplitCap: number | string; // Company split cap
   royaltyPercent: number | string; // Royalty percentage
+  companyUncapped?: boolean;
   royaltyCap: number | string; // Royalty cap
 }
 
@@ -55,6 +59,7 @@ interface CommissionSchedule {
   companySplitPercent: number | string;
   companySplitCap: number | string;
   royaltyPercent: number | string;
+  companyUncapped?: boolean;
   royaltyCap: number | string;
   estimatedTaxPercent: number | string;
   fixedCommissionAmount?: number | string;
@@ -67,7 +72,7 @@ function calculateYtdRoyaltyUsage(deals: Deal[], startDate: Date, endDate: Date)
     .filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -87,7 +92,7 @@ function calculateYtdCompanySplitUsage(deals: Deal[], startDate: Date, endDate: 
     .filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -136,7 +141,7 @@ function calculateMonthlyNetIncome(deals: Deal[], expenses: Expense[], months: n
   
   // Add expense dates
   expenses.forEach(expense => {
-    if (expense.date && expense.category !== 'Mileage') {
+    if (expense.date) {
       const expenseDate = parseDateSafely(expense.date);
       if (expenseDate) {
         allDates.push(expenseDate);
@@ -178,7 +183,7 @@ function calculateMonthlyNetIncome(deals: Deal[], expenses: Expense[], months: n
   
   // Subtract expenses (only regular expenses, not mileage)
   expenses.forEach(expense => {
-    if (expense.date && expense.category !== 'Mileage') {
+    if (expense.date) {
       const expenseDate = parseDateSafely(expense.date);
       if (expenseDate) {
         const monthKey = expenseDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -229,7 +234,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [authLoading, setAuthLoading] = useState(true);
   const router = useRouter();
-  const { subscription, loading: subLoading } = useSubscription();
+  const [profileReady,setProfileReady]=useState(false);
   const [commissionSchedules, setCommissionSchedules] = useState<CommissionSchedule[]>([]);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
   const [selectedSchedule, setSelectedSchedule] = useState<CommissionSchedule | null>(null);
@@ -250,43 +255,17 @@ export default function DashboardPage() {
     const userId = (user as { uid: string }).uid;
     const profileRef = doc(db, "userProfiles", userId);
     const unsub = onSnapshot(profileRef, (doc) => {
+      setProfileReady(true);
       if (doc.exists()) {
         const data = doc.data() as UserProfile;
         setUserProfile(data);
         
         // Check if this is a new user (no deals, expenses, or mileage entries)
-        checkIfNewUser(userId);
+
       }
     });
     return () => unsub();
   }, [user, router]);
-
-  // Check if user is new and redirect to welcome page
-  const checkIfNewUser = async (userId: string) => {
-    try {
-      // Check for deals
-      const dealsQuery = query(collection(db, "deals"), where("userId", "==", userId));
-      const dealsSnapshot = await getDocs(dealsQuery);
-      
-      // Check for expenses
-      const expensesQuery = query(collection(db, "expenses"), where("userId", "==", userId));
-      const expensesSnapshot = await getDocs(expensesQuery);
-      
-      // Check for mileage
-      const mileageQuery = query(collection(db, "mileage"), where("userId", "==", userId));
-      const mileageSnapshot = await getDocs(mileageQuery);
-      
-      // If user has no data and hasn't seen welcome page, redirect
-      if (dealsSnapshot.empty && expensesSnapshot.empty && mileageSnapshot.empty) {
-        const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
-        if (!hasSeenWelcome) {
-          router.push('/welcome');
-        }
-      }
-    } catch (error) {
-      console.error('Error checking if new user:', error);
-    }
-  };
 
   // Fetch deals for current user
   useEffect(() => {
@@ -323,6 +302,7 @@ export default function DashboardPage() {
     const q = query(collection(db, "commissionSchedules"), where("userId", "==", userId));
     getDocs(q).then(snapshot => {
       const schedules = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CommissionSchedule[];
+      schedules.sort((a,b)=>a.yearStart.seconds-b.yearStart.seconds);
       setCommissionSchedules(schedules);
       // Default to the most recent schedule
       if (schedules.length > 0 && !selectedScheduleId) {
@@ -354,7 +334,7 @@ export default function DashboardPage() {
 
   // Filter deals for selected schedule
   const filteredDeals = selectedSchedule ? deals.filter(deal => {
-    const dealDate = deal.closeDate ? new Date(deal.closeDate) : (deal.createdAt && typeof (deal.createdAt as Timestamp).toDate === 'function' ? (deal.createdAt as Timestamp).toDate() : null);
+    const dealDate = deal.closeDate ? new Date(deal.closeDate+"T00:00:00") : (deal.createdAt && typeof (deal.createdAt as Timestamp).toDate === 'function' ? (deal.createdAt as Timestamp).toDate() : null);
     if (!dealDate) return false;
     const idx = commissionSchedules.findIndex(s => s.id === selectedScheduleId);
     const nextSchedule = commissionSchedules[idx + 1];
@@ -369,8 +349,8 @@ export default function DashboardPage() {
   const ytdCompanySplitUsage = selectedSchedule && scheduleRange?.start && scheduleRange?.end ? calculateYtdCompanySplitUsage(filteredDeals, scheduleRange.start, scheduleRange.end) : 0;
   const remainingRoyaltyCap = selectedSchedule ? safeNumber(selectedSchedule.royaltyCap) - ytdRoyaltyUsage : 0;
   const remainingCompanyCap = selectedSchedule ? safeNumber(selectedSchedule.companySplitCap) - ytdCompanySplitUsage : 0;
-  const royaltyCapPercentage = selectedSchedule ? (ytdRoyaltyUsage / safeNumber(selectedSchedule.royaltyCap)) * 100 : 0;
-  const companyCapPercentage = selectedSchedule ? (ytdCompanySplitUsage / safeNumber(selectedSchedule.companySplitCap)) * 100 : 0;
+  const royaltyCapPercentage = selectedSchedule && Number(selectedSchedule.royaltyCap)>0 ? (ytdRoyaltyUsage / safeNumber(selectedSchedule.royaltyCap)) * 100 : 0;
+  const companyCapPercentage = selectedSchedule && Number(selectedSchedule.companySplitCap)>0 ? (ytdCompanySplitUsage / safeNumber(selectedSchedule.companySplitCap)) * 100 : 0;
 
   // Calculate monthly net income for chart
   const monthlyNetIncome = calculateMonthlyNetIncome(deals, expenses, 12);
@@ -380,62 +360,6 @@ export default function DashboardPage() {
   const bestMonth = monthlyNetIncome.length > 0 
     ? Math.max(...monthlyNetIncome.map(month => month.netIncome)) 
     : 0;
-
-  // Check if settings are incomplete
-  const isSettingsIncomplete = !userProfile || 
-    !safeNumber(userProfile.companySplitPercent) || 
-    !safeNumber(userProfile.companySplitCap) || 
-    !safeNumber(userProfile.royaltyPercent) || 
-    !safeNumber(userProfile.royaltyCap) ||
-    !userProfile.startOfCommissionYear;
-
-  // Calculate next anniversary of commission year
-  let commissionYearReminder = null;
-  if (userProfile && userProfile.startOfCommissionYear) {
-    const startDate = userProfile.startOfCommissionYear.toDate();
-    const now = new Date();
-    // Calculate next anniversary (if today is after the anniversary, it's time to update)
-    const nextAnniversary = new Date(startDate);
-    while (nextAnniversary <= now) {
-      nextAnniversary.setFullYear(nextAnniversary.getFullYear() + 1);
-    }
-    // If today is after the anniversary (i.e., more than a year since start), show reminder
-    const lastAnniversary = new Date(nextAnniversary);
-    lastAnniversary.setFullYear(lastAnniversary.getFullYear() - 1);
-    if (now > nextAnniversary || (now >= lastAnniversary && now < nextAnniversary && now.getFullYear() > lastAnniversary.getFullYear())) {
-      commissionYearReminder = (
-        <div className="bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-2xl p-6 mb-8">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center flex-shrink-0">
-              <span className="text-2xl">⏰</span>
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-bold text-yellow-800 mb-2">Update Your Commission Year</h3>
-              <p className="text-yellow-700 mb-4">
-                It&apos;s been over a year since your last commission year start date (<b>{startDate.toLocaleDateString()}</b>).<br />
-                Please update your Commission Year in <b>Settings</b> to ensure accurate cap tracking.
-              </p>
-              <button
-                onClick={() => router.push('/settings')}
-                className="bg-gradient-to-r from-yellow-600 to-orange-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-              >
-                Update Commission Year
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-  }
-
-  if (subLoading || authLoading) {
-    return <div className="p-8 text-center text-gray-500">Loading...</div>;
-  }
-  if (!subscription || (subscription.status !== 'active' && subscription.status !== 'trialing')) {
-    // Redirect to enhanced subscription-required page
-    router.replace('/subscription-required');
-    return null;
-  }
 
   // Calculate totals
   const totalDealAmount = deals.reduce((sum, deal) => sum + (deal.totalDealAmount || 0), 0);
@@ -488,59 +412,17 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Settings Completion Notification */}
-        {isSettingsIncomplete && (
-          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 mb-8">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                <span className="text-2xl">⚠️</span>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-lg font-bold text-amber-800 mb-2">Complete Your Settings</h3>
-                <p className="text-amber-700 mb-4">
-                  To get the most out of your dashboard and ensure accurate commission calculations, 
-                  please complete your profile settings including caps and tax rates.
-                </p>
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {!safeNumber(userProfile?.companySplitPercent) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Company Split %</span>
-                  )}
-                  {!safeNumber(userProfile?.companySplitCap) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Company Cap</span>
-                  )}
-                  {!safeNumber(userProfile?.royaltyPercent) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Royalty %</span>
-                  )}
-                  {!safeNumber(userProfile?.royaltyCap) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Royalty Cap</span>
-                  )}
-                  {!userProfile?.startOfCommissionYear && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Commission Year</span>
-                  )}
-                </div>
-            <button
-                  onClick={() => router.push('/settings')}
-                  className="bg-gradient-to-r from-amber-600 to-orange-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-            >
-                  Complete Settings Now
-            </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Commission Year Reminder */}
-        {commissionYearReminder}
+        {!commissionSchedules.length && <div className="notice mb-6">Calculate your first closing and set your split in one step. <Link className="text-action" href="/deals">Estimate a deal →</Link></div>}
 
         {/* Commission Year Selector */}
-        <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
-          <label className="font-semibold text-gray-700 mr-2">Commission Year:</label>
+        {selectedSchedule && <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
+          <label className="font-semibold text-gray-700 mr-2">Cap tracking period</label>
           <select
             value={selectedScheduleId || ''}
             onChange={e => setSelectedScheduleId(e.target.value)}
             className="px-4 py-2 border border-gray-300 rounded-xl"
           >
-            {commissionSchedules.sort((a, b) => (a.yearStart?.seconds || 0) - (b.yearStart?.seconds || 0)).map((sched, idx, arr) => {
+            {[...commissionSchedules].sort((a, b) => (a.yearStart?.seconds || 0) - (b.yearStart?.seconds || 0)).map((sched, idx, arr) => {
               const { start, end } = getScheduleRange(sched, arr[idx + 1]);
               return (
                 <option key={sched.id} value={sched.id}>
@@ -550,10 +432,9 @@ export default function DashboardPage() {
             })}
           </select>
           {selectedSchedule && (
-            <span className="ml-4 text-sm text-gray-500">Split: {selectedSchedule.companySplitPercent}%, Cap: ${selectedSchedule.companySplitCap}, Royalty: {selectedSchedule.royaltyPercent}% / ${selectedSchedule.royaltyCap}, Tax: {selectedSchedule.estimatedTaxPercent}%</span>
+            <span className="ml-4 text-sm text-gray-500">Split: {selectedSchedule.companySplitPercent}% · {selectedSchedule.companyUncapped ? 'Uncapped' : 'Cap $'+selectedSchedule.companySplitCap}, Royalty: {selectedSchedule.royaltyPercent}% / ${selectedSchedule.royaltyCap}, Tax: {selectedSchedule.estimatedTaxPercent}%</span>
           )}
-        </div>
-
+        </div>}
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -561,10 +442,10 @@ export default function DashboardPage() {
               <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
                 <span className="text-2xl">💰</span>
               </div>
-              <span className="text-green-600 text-sm font-medium">Total Deals</span>
+              <span className="text-green-600 text-sm font-medium">Closed sales volume</span>
             </div>
             <div className="text-3xl font-bold text-gray-900 mb-1">${totalDealAmount.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Total deal volume</p>
+            <p className="text-gray-500 text-sm">All time</p>
           </div>
           
           <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -575,7 +456,7 @@ export default function DashboardPage() {
               <span className="text-blue-600 text-sm font-medium">Agent Commission</span>
             </div>
             <div className="text-3xl font-bold text-gray-900 mb-1">${totalAgentCommission.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Your commission total</p>
+            <p className="text-gray-500 text-sm">Gross commission · all time</p>
           </div>
           
           <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -586,7 +467,7 @@ export default function DashboardPage() {
               <span className="text-purple-600 text-sm font-medium">Take-Home</span>
             </div>
             <div className="text-3xl font-bold text-gray-900 mb-1">${totalNetIncome.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Net after taxes</p>
+            <p className="text-gray-500 text-sm">After estimated tax reserve · all time</p>
           </div>
           
           <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -594,13 +475,14 @@ export default function DashboardPage() {
               <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
                 <span className="text-2xl">💸</span>
               </div>
-              <span className="text-red-600 text-sm font-medium">Expenses</span>
+              <span className="text-red-600 text-sm font-medium">Cash expenses</span>
             </div>
             <div className="text-3xl font-bold text-gray-900 mb-1">${totalExpenses.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Total expenses</p>
+            <p className="text-gray-500 text-sm">Cash spent · all time</p>
           </div>
         </div>
 
+        {profileReady && user ? <CashPlan key={(user as {uid:string}).uid} uid={(user as {uid:string}).uid} saved={userProfile?.cashPlan} goal={Number(userProfile?.emergencyFund)||0}/> : null}
         {/* Cap Tracking Widgets */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           {/* Royalty Cap Widget */}
@@ -617,11 +499,11 @@ export default function DashboardPage() {
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-gray-900">${ytdRoyaltyUsage.toLocaleString()}</div>
-                <div className="text-sm text-gray-500">of ${safeNumber(selectedSchedule?.royaltyCap).toLocaleString()}</div>
+                <div className="text-sm text-gray-500">{safeNumber(selectedSchedule?.royaltyCap) > 0 ? "of $" + safeNumber(selectedSchedule?.royaltyCap).toLocaleString() : "paid this period"}</div>
               </div>
             </div>
             
-            <div className="mb-4">
+            {safeNumber(selectedSchedule?.royaltyCap) > 0 && (<div className="mb-4">
               <div className="flex justify-between text-sm text-gray-600 mb-2">
                 <span>Progress</span>
                 <span>{royaltyCapPercentage.toFixed(1)}%</span>
@@ -635,17 +517,16 @@ export default function DashboardPage() {
                   style={{ width: `${Math.min(royaltyCapPercentage, 100)}%` }}
                 ></div>
               </div>
-            </div>
-            
+            </div>)}
             <div className="flex justify-between text-sm">
               <span className={`font-medium ${
                 remainingRoyaltyCap <= 0 ? 'text-red-600' : 
                 remainingRoyaltyCap < safeNumber(selectedSchedule?.royaltyCap) * 0.1 ? 'text-orange-600' : 'text-green-600'
               }`}>
-                {remainingRoyaltyCap <= 0 ? 'Cap reached!' : `$${remainingRoyaltyCap.toLocaleString()} remaining`}
+                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.royaltyCap) ? 'No cap applies' : remainingRoyaltyCap <= 0 ? 'Cap reached!'  : `$${remainingRoyaltyCap.toLocaleString()} remaining`}
               </span>
               <span className="text-gray-500">
-                {scheduleRange?.start?.toLocaleDateString() || 'Not set'} - {scheduleRange?.end?.toLocaleDateString() || 'Not set'}
+                {scheduleRange?.start && scheduleRange.end && <>{scheduleRange.start.toLocaleDateString()} – {scheduleRange.end.toLocaleDateString()}</>}
               </span>
             </div>
           </div>
@@ -664,11 +545,11 @@ export default function DashboardPage() {
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-gray-900">${ytdCompanySplitUsage.toLocaleString()}</div>
-                <div className="text-sm text-gray-500">of ${safeNumber(selectedSchedule?.companySplitCap).toLocaleString()}</div>
+                <div className="text-sm text-gray-500">{safeNumber(selectedSchedule?.companySplitCap) > 0 ? "of $" + safeNumber(selectedSchedule?.companySplitCap).toLocaleString() : "paid this period"}</div>
               </div>
             </div>
             
-            <div className="mb-4">
+            {safeNumber(selectedSchedule?.companySplitCap) > 0 && (<div className="mb-4">
               <div className="flex justify-between text-sm text-gray-600 mb-2">
                 <span>Progress</span>
                 <span>{companyCapPercentage.toFixed(1)}%</span>
@@ -682,17 +563,16 @@ export default function DashboardPage() {
                   style={{ width: `${Math.min(companyCapPercentage, 100)}%` }}
                 ></div>
               </div>
-            </div>
-            
+            </div>)}
             <div className="flex justify-between text-sm">
               <span className={`font-medium ${
                 remainingCompanyCap <= 0 ? 'text-red-600' : 
                 remainingCompanyCap < safeNumber(selectedSchedule?.companySplitCap) * 0.1 ? 'text-orange-600' : 'text-green-600'
               }`}>
-                {remainingCompanyCap <= 0 ? 'Cap reached!' : `$${remainingCompanyCap.toLocaleString()} remaining`}
+                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.companySplitCap) ? 'No cap applies' : remainingCompanyCap <= 0 ? 'Cap reached!'  : `$${remainingCompanyCap.toLocaleString()} remaining`}
               </span>
               <span className="text-gray-500">
-                {scheduleRange?.start?.toLocaleDateString() || 'Not set'} - {scheduleRange?.end?.toLocaleDateString() || 'Not set'}
+                {scheduleRange?.start && scheduleRange.end && <>{scheduleRange.start.toLocaleDateString()} – {scheduleRange.end.toLocaleDateString()}</>}
               </span>
             </div>
           </div>
@@ -807,7 +687,7 @@ export default function DashboardPage() {
               {expenses.slice(0, 5).map((expense) => (
                 <div key={expense.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                   <div>
-                    <div className="font-medium text-gray-900">{String(expense.description ?? "")}</div>
+                    <div className="font-medium text-gray-900">{String(expense.notes || expense.description || expense.category || "Expense")}</div>
                     <div className="text-sm text-gray-500">{String(expense.date ?? "")}</div>
                   </div>
                   <div className="text-right">
@@ -825,6 +705,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      <div className="wrapper foot"><a href="mailto:support@agentmoneytracker.com?subject=Agent%20Money%20Tracker%20feedback">What did you come here to do today? Share feedback ↗</a></div>
     </main>
   );
 } 

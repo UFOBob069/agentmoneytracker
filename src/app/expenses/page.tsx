@@ -19,7 +19,9 @@ import {
 } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { onAuthStateChanged } from "firebase/auth";
-import SubscriptionGuard from "../../components/SubscriptionGuard";
+import LedgerExport from "../../components/LedgerExport";
+import {entrySaved} from "../../components/Funnel";
+import {localDay} from "../../lib/ledger";
 
 const categories = [
   "Mileage",
@@ -33,29 +35,7 @@ const categories = [
 ];
 
 // Utility function to convert array of objects to CSV
-function arrayToCSV(items: Record<string, unknown>[]): string {
-  if (!items.length) return '';
-  const replacer = (key: string, value: unknown) => (value === null || value === undefined ? '' : value);
-  const header = Object.keys(items[0]);
-  const csv = [
-    header.join(','),
-    ...items.map(row =>
-      header.map(fieldName => JSON.stringify(row[fieldName], replacer)).join(',')
-    ),
-  ].join('\r\n');
-  return csv;
-}
 
-function downloadCSV(data: Record<string, unknown>[], filename: string) {
-  const csv = arrayToCSV(data);
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  window.URL.revokeObjectURL(url);
-}
 
 // Add Expense type
 interface Expense {
@@ -73,6 +53,8 @@ interface Expense {
 interface MileageEntry {
   id: string;
   userId?: string;
+  odometerStart?: number;
+  odometerEnd?: number;
   beginAddress?: string;
   endAddress?: string;
   roundTrip?: boolean;
@@ -91,7 +73,7 @@ export default function ExpensesPage() {
   const [mileageEntries, setMileageEntries] = useState<Array<MileageEntry>>([]);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
-    date: "",
+    date: localDay(),
     category: "",
     amount: "",
     notes: "",
@@ -184,7 +166,7 @@ export default function ExpensesPage() {
         await uploadTask;
         receiptUrl = await getDownloadURL(storageRef);
       }
-      await addDoc(collection(db, "expenses"), {
+      const entry = await addDoc(collection(db, "expenses"), {
         userId: (user as { uid: string }).uid,
         date: form.date,
         category: form.category,
@@ -194,7 +176,8 @@ export default function ExpensesPage() {
         receiptUrl,
         createdAt: Timestamp.now(),
       });
-      setForm({ date: "", category: "", amount: "", notes: "", deal: "", receipt: null });
+      entrySaved('expense',entry.id);
+      setForm({ date: localDay(), category: "", amount: "", notes: "", deal: "", receipt: null });
       setUploadProgress(null);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to add expense";
@@ -279,11 +262,15 @@ export default function ExpensesPage() {
       date: mileage.date || '',
       category: 'Mileage',
       amount: mileage.totalCost || 0,
-      notes: mileage.notes || `${mileage.beginAddress} to ${mileage.endAddress}${mileage.roundTrip ? ' (round trip)' : ''}${mileage.notes ? ` - ${mileage.notes}` : ''}`,
+      notes: mileage.notes || (mileage.odometerStart != null && mileage.odometerEnd != null
+        ? 'Odometer ' + mileage.odometerStart + ' → ' + mileage.odometerEnd
+        : [mileage.beginAddress, mileage.endAddress].filter(Boolean).join(' → ') + (mileage.roundTrip ? ' (round trip)' : '')),
       deal: mileage.deal || '',
       receiptUrl: undefined,
       miles: mileage.miles,
       costPerMile: mileage.costPerMile,
+      odometerStart: mileage.odometerStart,
+      odometerEnd: mileage.odometerEnd,
       beginAddress: mileage.beginAddress,
       endAddress: mileage.endAddress,
       roundTrip: mileage.roundTrip
@@ -295,7 +282,7 @@ export default function ExpensesPage() {
   });
 
   // Calculate totals
-  const totalExpenses = allExpenses.reduce((sum, item) => sum + (item.amount as number || 0), 0);
+  const totalExpenses = expenses.reduce((sum, item) => sum + (item.amount as number || 0), 0);
   const expensesByCategory = allExpenses.reduce((acc, item) => {
     const category = item.category as string || 'Other';
     acc[category] = (acc[category] || 0) + (item.amount as number || 0);
@@ -314,7 +301,7 @@ export default function ExpensesPage() {
   }
 
   return (
-    <SubscriptionGuard>
+    <>
       <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="max-w-7xl mx-auto px-4 py-8">
           {/* Header Section */}
@@ -325,12 +312,7 @@ export default function ExpensesPage() {
                 <p className="text-gray-600 text-lg">Manage your business expenses and receipts</p>
               </div>
               <div className="flex items-center gap-3">
-                <button
-                  onClick={() => downloadCSV(allExpenses, 'expenses.csv')}
-                  className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-                >
-                  📥 Download CSV
-                </button>
+                <LedgerExport filename="expenses.csv" rows={allExpenses.map(row=>({...row,cash:row.type==="expense"?row.amount:"",deduction:row.type==="mileage"?row.amount:""}))} columns={[["date", "Date"], ["type", "Record type"], ["category", "Category"], ["cash", "Cash expense"], ["deduction", "Mileage deduction"], ["miles", "Miles"], ["costPerMile", "Rate per mile"], ["beginAddress", "From"], ["endAddress", "To"], ["odometerStart", "Start odometer"], ["odometerEnd", "End odometer"], ["notes", "Notes"], ["deal", "Deal"], ["receiptUrl", "Receipt"]]}/>
                 <button
                   onClick={() => router.push('/dashboard')}
                   className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
@@ -348,10 +330,10 @@ export default function ExpensesPage() {
                 <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
                   <span className="text-2xl">💸</span>
                 </div>
-                <span className="text-red-600 text-sm font-medium">Total Expenses</span>
+                <span className="text-red-600 text-sm font-medium">Cash expenses</span>
               </div>
               <div className="text-3xl font-bold text-gray-900 mb-1">${totalExpenses.toLocaleString()}</div>
-              <p className="text-gray-500 text-sm">All tracked expenses</p>
+              <p className="text-gray-500 text-sm">Cash spent · all time</p>
             </div>
             
             <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -647,6 +629,6 @@ export default function ExpensesPage() {
           </div>
         )}
       </main>
-    </SubscriptionGuard>
+    </>
   );
 } 

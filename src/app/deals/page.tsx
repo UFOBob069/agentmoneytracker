@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import { db, auth } from "../../firebase";
 import { collection, addDoc, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, deleteDoc, updateDoc, getDocs } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
-import SubscriptionGuard from "../../components/SubscriptionGuard";
+import {percentageClosing} from "../../lib/commission";
+import QuickSplit from "../../components/QuickSplit";
+import LedgerExport from "../../components/LedgerExport";
+import {entrySaved} from "../../components/Funnel";
+import {localDay} from "../../lib/ledger";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
@@ -15,6 +19,7 @@ interface CommissionSchedule {
   commissionType: 'percentage' | 'fixed';
   companySplitPercent: number | string;
   companySplitCap: number | string;
+  companyUncapped?: boolean;
   royaltyPercent: number | string;
   royaltyCap: number | string;
   estimatedTaxPercent: number | string;
@@ -68,7 +73,7 @@ function calculateYtdRoyaltyUsage(deals: Deal[], startDate: Date, endDate: Date)
     .filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -88,7 +93,7 @@ function calculateYtdCompanySplitUsage(deals: Deal[], startDate: Date, endDate: 
     .filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -130,8 +135,9 @@ function calculateDealBreakdown(
   
   if (commissionType === 'fixed') {
     const fixedAmount = round2(safeNumber(commissionSchedule.fixedCommissionAmount));
-    const estimatedTaxes = round2(fixedAmount * (safeNumber(commissionSchedule.estimatedTaxPercent) / 100));
-    const netIncome = round2(fixedAmount - estimatedTaxes);
+    const grossAfterFees = round2(fixedAmount - referralFee - transactionFee);
+    const estimatedTaxes = round2(Math.max(0, grossAfterFees) * (safeNumber(commissionSchedule.estimatedTaxPercent) / 100));
+    const netIncome = round2(grossAfterFees - estimatedTaxes);
     
     return {
       steps: {
@@ -146,8 +152,8 @@ function calculateDealBreakdown(
           description: `Flat commission of $${fixedAmount.toLocaleString()} per deal`
         },
         step3: {
-          label: "Gross Income",
-          amount: fixedAmount,
+          label: "Commission after fees",
+          amount: grossAfterFees,
           description: "No company split or royalty with fixed commission"
         },
         step4: {
@@ -164,7 +170,7 @@ function calculateDealBreakdown(
       agentCommission: fixedAmount,
       companySplit: 0,
       royaltyUsed: 0,
-      grossIncome: fixedAmount,
+      grossIncome: grossAfterFees,
       estimatedTaxes,
       netIncome
     };
@@ -175,26 +181,12 @@ function calculateDealBreakdown(
     const royaltyCap = safeNumber(commissionSchedule.royaltyCap);
     const estimatedTaxPercent = safeNumber(commissionSchedule.estimatedTaxPercent);
     
-    const totalCommission = round2(totalDealAmount * (commissionPercent / 100));
-    // Cap logic: Only take up to the remaining cap, otherwise $0
-    const remainingCompanyCap = round2(companySplitCap - ytdCompanySplitUsage);
-    let companySplit = 0;
-    if (remainingCompanyCap > 0) {
-      companySplit = Math.min(round2(totalCommission * (companySplitPercent / 100)), remainingCompanyCap);
-    }
-    companySplit = round2(companySplit);
-    
-    const remainingRoyaltyCap = round2(royaltyCap - ytdRoyaltyUsage);
-    let royaltyUsed = 0;
-    if (remainingRoyaltyCap > 0) {
-      royaltyUsed = Math.min(round2(totalCommission * (royaltyPercent / 100)), remainingRoyaltyCap);
-    }
-    royaltyUsed = round2(royaltyUsed);
-    
-    const grossIncome = round2(totalCommission - companySplit - royaltyUsed - referralFee - transactionFee);
-    const estimatedTaxes = round2(grossIncome * (estimatedTaxPercent / 100));
-    const netIncome = round2(grossIncome - estimatedTaxes);
-    
+    const {gross:totalCommission,brokerage:companySplit,royaltyUsed,before:grossIncome,taxes:estimatedTaxes,takeHome:netIncome}=percentageClosing({
+      price:totalDealAmount,percent:commissionPercent,split:companySplitPercent,
+      cap:commissionSchedule.companyUncapped ? Infinity : round2(companySplitCap-ytdCompanySplitUsage),
+      royalty:royaltyPercent,royaltyCap:round2(royaltyCap-ytdRoyaltyUsage),
+      fees:referralFee+transactionFee,reserve:estimatedTaxPercent
+    });
     return {
       steps: {
         step1: {
@@ -234,29 +226,7 @@ function calculateDealBreakdown(
 }
 
 // Utility function to convert array of objects to CSV
-function arrayToCSV(items: Record<string, unknown>[]): string {
-  if (!items.length) return '';
-  const replacer = (key: string, value: unknown) => (value === null || value === undefined ? '' : value);
-  const header = Object.keys(items[0]);
-  const csv = [
-    header.join(','),
-    ...items.map(row =>
-      header.map(fieldName => JSON.stringify(row[fieldName], replacer)).join(',')
-    ),
-  ].join('\r\n');
-  return csv;
-}
 
-function downloadCSV(data: Record<string, unknown>[], filename: string) {
-  const csv = arrayToCSV(data);
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  window.URL.revokeObjectURL(url);
-}
 
 /**
  * Recalculate all deals for the commission year in close date order and update them in Firestore if needed.
@@ -284,7 +254,7 @@ async function recalculateAllDealsForYear(userId: string, commissionSchedules: C
     deals = deals.filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -386,12 +356,17 @@ export default function DealsPage() {
   const [form, setForm] = useState({
     address: "",
     client: "",
-    closeDate: "",
+    closeDate: localDay(),
     totalDealAmount: "",
     commissionPercent: "",
     referralFee: "",
     transactionFee: "",
   });
+  const [estimate,setEstimate]=useState<{split?:string;reserve?:string;cap?:string}>();
+  useEffect(()=>{try{const raw=sessionStorage.getItem('closingEstimate');if(!raw)return;
+    const saved=JSON.parse(raw);setEstimate(saved);
+    setForm(f=>({...f,totalDealAmount:saved.price,commissionPercent:saved.commission,transactionFee:saved.fees}));
+  }catch{/* Ignore an expired estimate. */}},[]);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [breakdown, setBreakdown] = useState<{
@@ -447,7 +422,7 @@ export default function DealsPage() {
     if (!user) return;
     const userId = (user as { uid: string }).uid;
     const q = query(collection(db, "commissionSchedules"), where("userId", "==", userId));
-    getDocs(q).then(snapshot => {
+    return onSnapshot(q,snapshot => {
       const schedules = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CommissionSchedule[];
       setCommissionSchedules(schedules);
     });
@@ -455,11 +430,11 @@ export default function DealsPage() {
 
   // Calculate breakdown when user profile loads or form values change
   useEffect(() => {
-    if (!form.totalDealAmount || !form.closeDate) return;
+    if (!form.totalDealAmount || !form.closeDate) {setBreakdown(null); return;}
     
     const totalDealAmount = parseFloat(form.totalDealAmount) || 0;
     if (totalDealAmount > 0) {
-      const closeDate = new Date(form.closeDate);
+      const closeDate = new Date(form.closeDate+"T00:00:00");
       const commissionSchedule = getCommissionScheduleForDate(closeDate, commissionSchedules);
       
       if (!commissionSchedule) {
@@ -480,8 +455,9 @@ export default function DealsPage() {
         return;
       }
       
-      const ytdRoyaltyUsage = calculateYtdRoyaltyUsage(deals, start, end);
-      const ytdCompanySplitUsage = calculateYtdCompanySplitUsage(deals, start, end);
+      const priorDeals = deals.filter(deal => !deal.closeDate || deal.closeDate <= form.closeDate);
+      const ytdRoyaltyUsage = calculateYtdRoyaltyUsage(priorDeals, start, end);
+      const ytdCompanySplitUsage = calculateYtdCompanySplitUsage(priorDeals, start, end);
       const commissionPercent = parseFloat(form.commissionPercent) || 0;
       const referralFee = parseFloat(form.referralFee) || 0;
       const transactionFee = parseFloat(form.transactionFee) || 0;
@@ -528,7 +504,7 @@ export default function DealsPage() {
       const referralFee = parseFloat(form.referralFee) || 0;
       const transactionFee = parseFloat(form.transactionFee) || 0;
       
-      const closeDate = new Date(form.closeDate);
+      const closeDate = new Date(form.closeDate+"T00:00:00");
       const commissionSchedule = getCommissionScheduleForDate(closeDate, commissionSchedules);
       
       if (!commissionSchedule) {
@@ -548,8 +524,9 @@ export default function DealsPage() {
       }
       
       // Calculate YTD usage for both caps
-      const ytdRoyaltyUsage = calculateYtdRoyaltyUsage(deals, start, end);
-      const ytdCompanySplitUsage = calculateYtdCompanySplitUsage(deals, start, end);
+      const priorDeals = deals.filter(deal => !deal.closeDate || deal.closeDate <= form.closeDate);
+      const ytdRoyaltyUsage = calculateYtdRoyaltyUsage(priorDeals, start, end);
+      const ytdCompanySplitUsage = calculateYtdCompanySplitUsage(priorDeals, start, end);
       
       // Calculate deal breakdown
       const breakdown = calculateDealBreakdown(
@@ -562,11 +539,11 @@ export default function DealsPage() {
         commissionPercent
       );
 
-      await addDoc(collection(db, "deals"), {
+      const entry = await addDoc(collection(db, "deals"), {
         userId: (user as { uid: string }).uid,
         address: form.address,
         client: form.client,
-        closeDate: form.closeDate ? new Date(form.closeDate).toISOString().slice(0, 10) : "",
+        closeDate: form.closeDate,
         totalDealAmount,
         commissionPercent,
         agentCommission: breakdown.agentCommission,
@@ -579,9 +556,11 @@ export default function DealsPage() {
         transactionFee,
         createdAt: Timestamp.now(),
       });
+      entrySaved("deal",entry.id);
+      sessionStorage.removeItem("closingEstimate");
       // Recalculate all deals for the year after add
       await recalculateAllDealsForYear((user as { uid: string }).uid, commissionSchedules, db);
-      setForm({ address: "", client: "", closeDate: "", totalDealAmount: "", commissionPercent: "", referralFee: "", transactionFee: "" });
+      setForm({ address: "", client: "", closeDate: localDay(), totalDealAmount: "", commissionPercent: "", referralFee: "", transactionFee: "" });
       setBreakdown(null); // Clear the breakdown display
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to add deal";
@@ -669,8 +648,8 @@ export default function DealsPage() {
     if (start && end) {
       ytdRoyaltyUsage = calculateYtdRoyaltyUsage(deals, start, end);
       ytdCompanySplitUsage = calculateYtdCompanySplitUsage(deals, start, end);
-      remainingRoyaltyCap = safeNumber(mostRecentSchedule.royaltyCap) - ytdRoyaltyUsage;
-      remainingCompanyCap = safeNumber(mostRecentSchedule.companySplitCap) - ytdCompanySplitUsage;
+      remainingRoyaltyCap = Math.max(0, safeNumber(mostRecentSchedule.royaltyCap) - ytdRoyaltyUsage);
+      remainingCompanyCap = Math.max(0, safeNumber(mostRecentSchedule.companySplitCap) - ytdCompanySplitUsage);
     }
   }
 
@@ -686,7 +665,7 @@ export default function DealsPage() {
   }
 
   return (
-    <SubscriptionGuard>
+    <>
       <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
         <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header Section */}
@@ -697,12 +676,7 @@ export default function DealsPage() {
               <p className="text-gray-600 text-lg">Track your real estate deals and commissions</p>
             </div>
             <div className="flex items-center gap-3">
-              <button
-                onClick={() => downloadCSV(deals, 'deals.csv')}
-                className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-              >
-                📥 Download CSV
-              </button>
+              <LedgerExport filename="deals.csv" rows={deals} dateKey="closeDate" columns={[["closeDate", "Closing date"], ["address", "Property"], ["client", "Client"], ["totalDealAmount", "Sale price"], ["commissionPercent", "Commission percent"], ["agentCommission", "Gross commission"], ["companySplit", "Brokerage split"], ["royaltyUsed", "Royalty"], ["referralFee", "Referral fee"], ["transactionFee", "Transaction fee"], ["grossIncome", "Income before reserve"], ["estimatedTaxes", "Estimated tax reserve"], ["netIncome", "Take-home"]]}/>
               <button
                 onClick={() => router.push('/dashboard')}
                 className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
@@ -755,7 +729,7 @@ export default function DealsPage() {
               </div>
               <span className="text-orange-600 text-sm font-medium">Caps Remaining</span>
             </div>
-            <div className="text-3xl font-bold text-gray-900 mb-1">${round2(remainingRoyaltyCap + remainingCompanyCap).toLocaleString()}</div>
+            <div className="text-3xl font-bold text-gray-900 mb-1">{!mostRecentSchedule ? "Set up split" : mostRecentSchedule.companyUncapped && !Number(mostRecentSchedule.royaltyCap) ? "Uncapped" : "$" + round2(remainingRoyaltyCap + remainingCompanyCap).toLocaleString()}</div>
             <p className="text-gray-500 text-sm">Royalty + Company</p>
           </div>
         </div>
@@ -772,7 +746,7 @@ export default function DealsPage() {
             </div>
           </div>
           
-          <form className="grid grid-cols-1 md:grid-cols-2 gap-6" autoComplete="off">
+          <form id="new-closing" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6" autoComplete="off">
             <div className="relative">
               <label className="block text-sm font-semibold text-gray-700 mb-2">Property Address</label>
               <input 
@@ -835,16 +809,12 @@ export default function DealsPage() {
             </div>
             
             {form.closeDate && (() => {
-              const closeDate = new Date(form.closeDate);
+              const closeDate = new Date(form.closeDate+"T00:00:00");
               const commissionSchedule = getCommissionScheduleForDate(closeDate, commissionSchedules);
               
               if (!commissionSchedule) {
                 return (
-                  <div className="md:col-span-2">
-                    <div className="bg-amber-50 border border-amber-200 text-amber-700 px-4 py-3 rounded-xl text-sm">
-                      ⚠️ No commission schedule found for {form.closeDate}. Please add a commission schedule in Settings.
-                    </div>
-                  </div>
+                  <QuickSplit uid={(user as {uid:string}).uid} day={form.closeDate} initial={estimate}/>
                 );
               }
               
@@ -871,7 +841,7 @@ export default function DealsPage() {
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
                     placeholder="Enter commission percentage"
                   />
-                  <p className="text-xs text-gray-500 mt-1">Commission schedule: Split {commissionSchedule.companySplitPercent}% / Cap ${commissionSchedule.companySplitCap}, Royalty {commissionSchedule.royaltyPercent}% / Cap ${commissionSchedule.royaltyCap}, Tax {commissionSchedule.estimatedTaxPercent}%</p>
+                  <p className="text-xs text-gray-500 mt-1">Commission schedule: Split {commissionSchedule.companySplitPercent}% / {commissionSchedule.companyUncapped ? 'Uncapped' : 'Cap $'+commissionSchedule.companySplitCap}, Royalty {commissionSchedule.royaltyPercent}% / Cap ${commissionSchedule.royaltyCap}, Tax {commissionSchedule.estimatedTaxPercent}%</p>
                   <p className="text-xs text-blue-600 mt-1">Schedule: {commissionSchedule.yearStart?.toDate ? commissionSchedule.yearStart.toDate().toLocaleDateString() : ''}</p>
                 </div>
               );
@@ -947,8 +917,7 @@ export default function DealsPage() {
                   </div>
                 )}
                 <button 
-                  type="button"
-                  onClick={handleSubmit}
+                  type="submit" form="new-closing"
                   className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
                 >
                   Add Deal
@@ -958,7 +927,7 @@ export default function DealsPage() {
           ) : (
             <div className="mt-8 border-t border-gray-200 pt-8">
               <div className="text-center py-8">
-                <div className="text-gray-500 text-sm mb-2">Enter a deal amount above to see the commission breakdown</div>
+                <div className="text-gray-500 text-sm mb-2">{!commissionSchedules.length ? "Apply your split above to calculate this closing." : "Enter a closing date, sale price, and commission to see your breakdown."}</div>
                 <div className="text-xs text-gray-400">The breakdown will show step-by-step how your commission is calculated</div>
               </div>
             </div>
@@ -1099,6 +1068,6 @@ export default function DealsPage() {
         </div>
       )}
     </main>
-    </SubscriptionGuard>
+    </>
   );
 } 
