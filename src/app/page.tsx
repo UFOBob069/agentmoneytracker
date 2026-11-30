@@ -28,10 +28,17 @@ const testimonials = [
   },
 ];
 
+const monthlyCents = Math.round(Number(plans.monthly.price.slice(1)) * 100);
+const annualCents = Math.round(Number(plans.yearly.price.slice(1)) * 100);
+const asDollars = (cents: number) => "$" + (cents / 100).toFixed(2);
+const monthlyTotal = asDollars(monthlyCents * 12);
+const savings = asDollars(monthlyCents * 12 - annualCents);
+const equivalent = asDollars(annualCents / 12);
+
 export default function Home() {
   return (
     <main className="editorial">
-      <section className="hero wrapper">
+      <section id="overview" className="hero wrapper">
         <div className="hero-copy">
           <p className="eyebrow">
             Commission &amp; expense tracking for real estate agents.
@@ -93,7 +100,7 @@ export default function Home() {
           </div>
         </aside>
       </section>
-      <section className="wrapper showcase">
+      <section id="demo" className="wrapper showcase">
         <DashboardDemo />
       </section>
       <section id="calculator" className="band">
@@ -110,8 +117,9 @@ export default function Home() {
           <ClosingCalculator />
         </div>
       </section>
-      <section className="band">
+      <section id="features" className="band feature-band">
         <div className="wrapper">
+          <p className="eyebrow">Features</p>
           <h2>From closing day to the next check.</h2>
           <div className="features">
             {[
@@ -145,12 +153,23 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <section aria-labelledby="agent-quotes" className="wrapper agent-quotes">
+      <section
+        id="reviews"
+        aria-labelledby="agent-quotes"
+        className="wrapper agent-quotes"
+      >
         <p className="eyebrow">Agent testimonials</p>
         <h2 id="agent-quotes">In agents’ own words.</h2>
         <div className="quote-grid">
           {testimonials.map(({ name, role, quote }) => (
             <figure key={name}>
+              <span
+                className="review-stars"
+                role="img"
+                aria-label="5 out of 5 stars"
+              >
+                ★★★★★
+              </span>
               <blockquote>“{quote}”</blockquote>
               <figcaption>
                 <strong>{name}</strong>
@@ -160,47 +179,78 @@ export default function Home() {
           ))}
         </div>
       </section>
-      <section id="pricing" className="wrapper pricing">
-        <div>
-          <p className="eyebrow">Pricing</p>
-          <h2>
-            One workspace.
-            <br />
-            Choose your billing cycle.
-          </h2>
-          <p>
-            Both plans include deals, expenses, receipts, mileage, planning, and
-            CSV exports.
-          </p>
-        </div>
-        <div className="plan-grid">
-          {Object.entries(plans).map(([id, p]) => (
-            <article className="plan" key={id}>
-              <h3>{p.label}</h3>
-              <strong>
-                {p.price}
-                <small> / {p.period}</small>
-              </strong>
-              <p>
-                {id === "yearly"
-                  ? "Nearly 2 months free compared with monthly billing."
-                  : "Billed monthly."}
-              </p>
-              <Link className="action" href={"/signup?plan=" + id}>
-                Start my free trial
-              </Link>
-              <p className="trial-terms">
-                <strong>$0 today · Cancel anytime.</strong> Card required.
-              </p>
-            </article>
-          ))}
-          <p className="fine">
-            Payment method required. Your plan renews automatically after the
-            trial. Cancel in Settings before renewal to avoid a charge.
+      <section
+        id="pricing"
+        aria-labelledby="plan-heading"
+        className="home-pricing"
+      >
+        <div className="wrapper">
+          <div className="pricing-intro">
+            <p className="eyebrow">Pricing</p>
+            <h2 id="plan-heading">Choose your billing cycle.</h2>
+            <p>
+              Both plans include deals, expenses, receipts, mileage, planning,
+              and CSV exports.
+            </p>
+          </div>
+          <div className="billing-options">
+            {(["yearly", "monthly"] as const).map((id) => {
+              const plan = plans[id];
+              const annual = id === "yearly";
+              return (
+                <article
+                  className={annual ? "billing-card annual" : "billing-card"}
+                  key={id}
+                >
+                  <div className="billing-card-head">
+                    <h3>{plan.label}</h3>
+                    {annual && (
+                      <span className="annual-deal">Nearly 2 months free</span>
+                    )}
+                  </div>
+                  <p className="billing-price">
+                    <strong>{plan.price}</strong> / {plan.period}
+                  </p>
+                  <div className="billing-comparison">
+                    {annual ? (
+                      <>
+                        <strong>Save {savings} per year.</strong>
+                        <p>
+                          {plan.price} billed once, the equivalent of{" "}
+                          {equivalent}/month.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <strong>{monthlyTotal} over 12 months.</strong>
+                        <p>{plan.price} billed each month.</p>
+                      </>
+                    )}
+                  </div>
+                  <Link
+                    className="action"
+                    href={"/signup?plan=" + id}
+                    aria-label={
+                      "Start my free trial with " +
+                      plan.label.toLowerCase() +
+                      " billing"
+                    }
+                  >
+                    Start my free trial <span aria-hidden="true">→</span>
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+          <p className="billing-terms">
+            <strong>$0 today · Cancel anytime.</strong> Card required. Your plan
+            renews after the 30-day trial. Cancel in Settings before renewal to
+            avoid a charge.
           </p>
         </div>
       </section>
       <section id="faq" className="wrapper trust">
+        <p className="eyebrow">FAQ</p>
         <h2>Before you sign up</h2>
         <details open>
           <summary>Will this work with my brokerage?</summary>
