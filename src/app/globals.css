@@ -440,7 +440,7 @@ a {
 }
 
 .brand-mark {
-  background: var(--green) url("/favicon.ico") center/cover no-repeat;
+  background: transparent url("/icon.png") center/contain no-repeat;
   color: transparent;
 }
 .property-heading {
@@ -693,3 +693,11 @@ a {
 @media(max-width:740px){.calculator-layout{grid-template-columns:1fr}}
 .ledger-line{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid #ddd}.workspace-panel summary{cursor:pointer;font-weight:650}.workspace-panel details,.workspace-panel .tool-fields{margin-block:1rem}.workspace-panel h2{font-weight:650;font-size:1.35rem}.showcase .workspace-panel h2{font-family:Georgia,serif;font-size:clamp(1.8rem,4vw,3rem)}
 .trial-terms{margin-top:1rem;line-height:1.5;color:#33483d}.trial-terms strong{display:block;color:#123f32;font-size:1.08rem;margin-bottom:.15rem}
+
+.agent-quotes{padding-block:clamp(2.75rem,6vw,5rem)}
+.agent-quotes h2{font:400 clamp(2.1rem,4.2vw,3.6rem)/1.08 Georgia,serif;letter-spacing:-.04em;margin:.4rem 0 1.65rem}
+.quote-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.4rem,3.5vw,3.2rem)}
+.quote-grid figure{border-top:2px solid #24523d;padding-top:1.2rem;display:flex;flex-direction:column;gap:1.15rem;margin:0}
+.quote-grid blockquote{margin:0;font:400 clamp(1.18rem,2vw,1.55rem)/1.42 Georgia,serif;color:#1c3c2e}
+.quote-grid figcaption{margin-top:auto;line-height:1.45}.quote-grid figcaption span{display:block;color:#4b6052;font-size:.875rem}
+@media(max-width:720px){.quote-grid{grid-template-columns:1fr}.quote-grid figure{gap:.65rem}}

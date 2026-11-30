@@ -7,6 +7,27 @@ export const metadata = {
   title: "Real estate commission and expense tracker | Agent Money Tracker",
   alternates: { canonical: "/" },
 };
+const testimonials = [
+  {
+    name: "Sarah M.",
+    role: "Top Producer, Keller Williams",
+    quote:
+      "AgentMoneyTracker makes tracking my deals and expenses effortless. I love how fast and simple it is!",
+  },
+  {
+    name: "James T.",
+    role: "Realtor, Compass",
+    quote:
+      "The mileage tracker and receipt uploads save me hours every month. Highly recommend!",
+  },
+  {
+    name: "Linda C.",
+    role: "Broker Associate, eXp Realty",
+    quote:
+      "Finally, a tool built for agents that just works. My accountant loves the reports!",
+  },
+];
+
 export default function Home() {
   return (
     <main className="editorial">
@@ -124,6 +145,21 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <section aria-labelledby="agent-quotes" className="wrapper agent-quotes">
+        <p className="eyebrow">Agent testimonials</p>
+        <h2 id="agent-quotes">In agents’ own words.</h2>
+        <div className="quote-grid">
+          {testimonials.map(({ name, role, quote }) => (
+            <figure key={name}>
+              <blockquote>“{quote}”</blockquote>
+              <figcaption>
+                <strong>{name}</strong>
+                <span>{role}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
       <section id="pricing" className="wrapper pricing">
         <div>
           <p className="eyebrow">Pricing</p>
@@ -201,12 +237,6 @@ export default function Home() {
             <Link href="/privacy">Read the privacy notice.</Link>
           </p>
         </details>
-        <h2>Who built this?</h2>
-        <p>
-          David Eagan created Agent Money Tracker to help real estate agents
-          plan expenses between commission checks. As of November 2026, 10
-          customers have paid for the product.
-        </p>
       </section>
     </main>
   );
