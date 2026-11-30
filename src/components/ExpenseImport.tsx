@@ -10,6 +10,7 @@ export default function ExpenseImport({ uid }: { uid: string }) {
     > | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const expenseLabel = preview?.records.length === 1 ? "expense" : "expenses";
   async function read(file?: File) {
     setPreview(null);
     setMessage("");
@@ -52,7 +53,9 @@ export default function ExpenseImport({ uid }: { uid: string }) {
           { merge: true },
         );
       });
-      setMessage("Imported " + preview.records.length + " expenses.");
+      setMessage(
+        "Imported " + preview.records.length + " " + expenseLabel + ".",
+      );
       setPreview(null);
     } catch (e) {
       setMessage(
@@ -105,9 +108,10 @@ export default function ExpenseImport({ uid }: { uid: string }) {
       {preview && (
         <div>
           <p>
-            {preview.records.length} expenses · $
+            {preview.records.length} {expenseLabel} · $
             {preview.records.reduce((n, r) => n + r.amount, 0).toFixed(2)} ·{" "}
-            {preview.mileage} mileage rows skipped
+            {preview.mileage} mileage {preview.mileage === 1 ? "row" : "rows"}{" "}
+            skipped
           </p>
           <ul>
             {preview.records.slice(0, 3).map((r, i) => (
@@ -117,7 +121,7 @@ export default function ExpenseImport({ uid }: { uid: string }) {
             ))}
           </ul>
           <button className="action small" disabled={busy} onClick={commit}>
-            Import {preview.records.length} expenses
+            Import {preview.records.length} {expenseLabel}
           </button>
         </div>
       )}

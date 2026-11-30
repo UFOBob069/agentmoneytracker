@@ -95,11 +95,7 @@ export function useSubscription() {
         doc(db, "userSubscriptions", account.uid),
         { includeMetadataChanges: true },
         (snap) => {
-          if (
-            current !== generation ||
-            (snap.metadata.fromCache && !snap.exists())
-          )
-            return;
+          if (current !== generation || snap.metadata.fromCache) return;
           resolved = true;
           clearTimeout(timer);
           show(snap.data());

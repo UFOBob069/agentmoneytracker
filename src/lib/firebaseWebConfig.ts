@@ -11,7 +11,7 @@ export const firebaseConfig = {
 // Google authorizes this callback on the canonical production host. Other hosts
 // keep the configured Firebase domain, including preview deployments and local QA.
 export function webConfigForHost(hostname: string) {
- return hostname === "www.agentmoneytracker.com"
-   ? { ...firebaseConfig, authDomain: hostname }
-   : firebaseConfig;
+  return hostname === "www.agentmoneytracker.com"
+    ? { ...firebaseConfig, authDomain: hostname }
+    : firebaseConfig;
 }

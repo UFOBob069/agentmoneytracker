@@ -565,10 +565,9 @@ export default function DealsPage() {
       setForm({address:"",client:"",closeDate:localDay(),totalDealAmount:"",commissionPercent:"",referralFee:"",transactionFee:""});
       entrySaved("deal",entry.id);
       sessionStorage.removeItem("closingEstimate");
-      // Recalculate all deals for the year after add
-      await recalculateAllDealsForYear(user.uid, commissionSchedules, db);
-      setForm({ address: "", client: "", closeDate: localDay(), totalDealAmount: "", commissionPercent: "", referralFee: "", transactionFee: "" });
-      setBreakdown(null); // Clear the breakdown display
+      setBreakdown(null);
+      try { await recalculateAllDealsForYear(user.uid, commissionSchedules, db); }
+      catch { setError("Your closing was saved. Reload to check the cap totals before entering another deal."); }
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to add deal";
       setError(errorMessage);
@@ -859,11 +858,6 @@ export default function DealsPage() {
 
               {/* Add Deal Button - Moved below breakdown */}
               <div className="mt-8 flex flex-col items-center gap-3">
-                {error && (
-                  <div className="bg-danger-soft border border-danger-line text-danger px-4 py-3 rounded-lg text-sm w-full max-w-md">
-                    {error}
-                  </div>
-                )}
                 <button 
                   type="submit" form="new-closing" disabled={saving}
                   className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300 "
@@ -882,6 +876,7 @@ export default function DealsPage() {
           )}
         </div>
 
+        {error && <p role="alert" className="notice mb-6">{error}</p>}
         {/* Deals Table */}
         <div className="workspace-panel p-8">
           <div className="flex items-center gap-3 mb-6">
