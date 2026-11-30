@@ -8,11 +8,10 @@ export const firebaseConfig = {
   measurementId: "G-XKP9S9CNKJ",
 };
 
-// Opt in once Google has saved the callback on this exact host. Preview deployments
-// and localhost continue to use the project's configured Firebase auth domain.
+// Google authorizes this callback on the canonical production host. Other hosts
+// keep the configured Firebase domain, including preview deployments and local QA.
 export function webConfigForHost(hostname: string) {
-  const custom = process.env.NEXT_PUBLIC_FIREBASE_CUSTOM_AUTH_DOMAIN;
-  return hostname === "www.agentmoneytracker.com" && custom === hostname
-    ? { ...firebaseConfig, authDomain: hostname }
-    : firebaseConfig;
+ return hostname === "www.agentmoneytracker.com"
+   ? { ...firebaseConfig, authDomain: hostname }
+   : firebaseConfig;
 }

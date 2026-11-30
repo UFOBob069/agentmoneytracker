@@ -312,3 +312,10 @@ test("monthly schedules retain the original billing day across shorter months",(
  assert.equal(nextMonth("2024-02-29",31),"2024-03-31");
  assert.equal(nextMonth("2025-12-30",30),"2026-01-30");
 });
+
+test("branded auth uses the registered production hostname and preserves preview config", () => {
+ const {webConfigForHost,firebaseConfig}=load("src/lib/firebaseWebConfig.ts");
+ assert.equal(webConfigForHost("www.agentmoneytracker.com").authDomain,"www.agentmoneytracker.com");
+ assert.equal(webConfigForHost("localhost").authDomain,firebaseConfig.authDomain);
+ assert.equal(webConfigForHost("preview.vercel.app").authDomain,firebaseConfig.authDomain);
+});
