@@ -1,10 +1,16 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useSubscription } from "../hooks/useSubscription";
+import { useWorkspaceSubscription } from "./SubscriptionGuard";
 import { plans } from "../lib/offer";
 export default function Billing() {
-  const { subscription: s, user, loading, error } = useSubscription();
+  const {
+    subscription: s,
+    user,
+    loading,
+    error,
+    retry,
+  } = useWorkspaceSubscription();
   const [issue, setIssue] = useState(""),
     [busy, setBusy] = useState(false);
   const plan = s?.planType && plans[s.planType];
@@ -12,7 +18,14 @@ export default function Billing() {
   return (
     <section id="billing" className="tool-panel">
       <h2>Billing & subscription</h2>
-      {loading ? (
+      {error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <button type="button" className="secondary" onClick={retry}>
+            Check again
+          </button>
+        </div>
+      ) : loading ? (
         <p>Checking your plan…</p>
       ) : (
         <>
@@ -54,6 +67,13 @@ export default function Billing() {
             >
               Manage billing and cancellation
             </button>
+          ) : s?.status === "active" || s?.status === "trialing" ? (
+            <a
+              className="text-action"
+              href="mailto:support@agentmoneytracker.com"
+            >
+              Contact support to manage this plan
+            </a>
           ) : (
             <Link className="action" href="/signup">
               View plans
@@ -61,7 +81,7 @@ export default function Billing() {
           )}
         </>
       )}
-      {(error || issue) && <p role="alert">{error || issue}</p>}
+      {issue && <p role="alert">{issue}</p>}
     </section>
   );
 }

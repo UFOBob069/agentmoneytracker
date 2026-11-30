@@ -298,3 +298,24 @@ test("signed-out deep links retain their destination and billing stays available
     else global.location = locationBeforeTest;
   }
 });
+
+test("expense imports preserve quoted records, skip mileage, and validate dates before committing",()=>{
+ const {parseExpenseCsv}=load("src/lib/expenseImport.ts");
+ const parsed=parseExpenseCsv(ledger.csvText([{date:"2024-02-29",category:"MLS dues",cash:85,notes:'Paid, "annual"',type:"expense"},{date:"2024-03-01",category:"Mileage",cash:"",type:"mileage"}],[["date","Date"],["category","Category"],["cash","Cash expense"],["notes","Notes"],["type","Record type"]]));
+ assert.equal(parsed.records[0].notes,'Paid, "annual"');assert.equal(parsed.records[0].amount,85);assert.equal(parsed.records.length,1);assert.equal(parsed.mileage,1);
+ assert.throws(()=>parseExpenseCsv("Date,Category,Amount\n2025-02-29,Meals,20"),/row 2/);
+ assert.throws(()=>parseExpenseCsv('Date,Category,Amount\n"missing'),/quotation/);
+});
+test("monthly schedules retain the original billing day across shorter months",()=>{
+ const {nextMonth}=load("src/components/RecurringExpenses.tsx",{"../firebase":{},"../lib/ledger":ledger});
+ assert.equal(nextMonth("2024-01-31",31),"2024-02-29");
+ assert.equal(nextMonth("2024-02-29",31),"2024-03-31");
+ assert.equal(nextMonth("2025-12-30",30),"2026-01-30");
+});
+
+test("branded auth uses the registered production hostname and preserves preview config", () => {
+ const {webConfigForHost,firebaseConfig}=load("src/lib/firebaseWebConfig.ts");
+ assert.equal(webConfigForHost("www.agentmoneytracker.com").authDomain,"www.agentmoneytracker.com");
+ assert.equal(webConfigForHost("localhost").authDomain,firebaseConfig.authDomain);
+ assert.equal(webConfigForHost("preview.vercel.app").authDomain,firebaseConfig.authDomain);
+});

@@ -2,10 +2,16 @@
 import { createContext, useContext, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useSubscription } from "../hooks/useSubscription";
-import type { User } from "firebase/auth";
-const WorkspaceUser = createContext<User | null>(null);
+const SubscriptionContext = createContext<ReturnType<
+  typeof useSubscription
+> | null>(null);
+export function useWorkspaceSubscription() {
+  const state = useContext(SubscriptionContext);
+  if (!state) throw Error("Workspace subscription is required.");
+  return state;
+}
 export function useWorkspaceUser() {
-  const user = useContext(WorkspaceUser);
+  const { user } = useWorkspaceSubscription();
   if (!user) throw Error("Workspace account is required.");
   return user;
 }
@@ -16,7 +22,8 @@ export default function SubscriptionGuard({
   children: React.ReactNode;
   accountOnly?: boolean;
 }) {
-  const { user, active, loading, error } = useSubscription();
+  const state = useSubscription();
+  const { user, active, loading, error } = state;
   const router = useRouter(),
     path = usePathname();
   const allowed = !!user && (accountOnly || active);
@@ -33,7 +40,7 @@ export default function SubscriptionGuard({
   if (error && !allowed)
     return (
       <main className="tool-panel" role="alert">
-        {error}
+        <p>{error}</p><button type="button" className="secondary" onClick={state.retry}>Check again</button>
       </main>
     );
   if (!allowed || !user)
@@ -43,8 +50,8 @@ export default function SubscriptionGuard({
       </main>
     );
   return (
-    <WorkspaceUser.Provider key={user.uid} value={user}>
+    <SubscriptionContext.Provider key={user.uid} value={state}>
       {children}
-    </WorkspaceUser.Provider>
+    </SubscriptionContext.Provider>
   );
 }

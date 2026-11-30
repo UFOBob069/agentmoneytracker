@@ -70,7 +70,7 @@ export default function SubscriptionStatus() {
               href="/signup"
               className="bg-forest text-white px-6 py-3 rounded-lg font-semibold transition-all duration-300 inline-block"
             >
-              Start Free Trial
+              Start my free trial
             </a>
           </div>
         </div>

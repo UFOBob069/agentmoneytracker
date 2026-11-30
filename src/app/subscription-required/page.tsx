@@ -17,7 +17,7 @@ export default async function SubscriptionRequired({
         className="action"
         href={"/signup?next=" + encodeURIComponent(next)}
       >
-        Choose my plan →
+        Start my free trial
       </Link>
       <p>
         <Link className="text-action" href="/settings#billing">

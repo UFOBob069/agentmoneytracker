@@ -14,58 +14,113 @@ function asDate(value: unknown): Date | undefined {
   return Number.isFinite(parsed.getTime()) ? parsed : undefined;
 }
 export function useSubscription() {
+  const [attempt, setAttempt] = useState(0);
   const [user, setUser] = useState<User | null>(null),
     [subscription, setSubscription] = useState<UserSubscription | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   useEffect(() => {
     let stop: (() => void) | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    let generation = 0;
+    function fail() {
+      setError("We couldn’t reach the subscription service. Please try again.");
+      setLoading(false);
+    }
+    function show(data: Record<string, unknown> | null | undefined) {
+      const interval = data?.planType;
+      setSubscription(
+        data
+          ? ({
+              ...data,
+              planType:
+                interval === "year"
+                  ? "yearly"
+                  : interval === "month"
+                    ? "monthly"
+                    : interval,
+              currentPeriodEnd: asDate(data.currentPeriodEnd),
+              trialEnd: asDate(data.trialEnd),
+            } as UserSubscription)
+          : null,
+      );
+      setError("");
+      setLoading(false);
+    }
+    setLoading(true);
+    setError("");
+    timer = setTimeout(fail, 10000);
     const off = onAuthStateChanged(auth, (account) => {
+      const current = ++generation;
       stop?.();
+      clearTimeout(timer);
       setUser(account);
       setSubscription(null);
       setError("");
       setLoading(!!account);
-      if (account)
-        stop = onSnapshot(
-          doc(db, "userSubscriptions", account.uid),
-          (snap) => {
-            const data = snap.data();
-            if (data) {
-              const interval = data.planType;
-              setSubscription({
-                ...data,
-                planType:
-                  interval === "year"
-                    ? "yearly"
-                    : interval === "month"
-                      ? "monthly"
-                      : interval,
-                currentPeriodEnd: asDate(data.currentPeriodEnd),
-                trialEnd: asDate(data.trialEnd),
-              } as UserSubscription);
-            } else setSubscription(null);
-            setLoading(false);
-          },
-          () => {
-            setError(
-              "Your subscription could not be checked. Please refresh to retry.",
-            );
-            setLoading(false);
-          },
-        );
+      if (!account) return;
+      let resolved = false,
+        fallbackStarted = false;
+      async function fallback() {
+        if (!account || resolved || fallbackStarted || generation !== current)
+          return;
+        fallbackStarted = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (generation === current && !resolved) fail();
+        }, 7000);
+        try {
+          const response = await fetch("/api/billing/status", {
+            cache: "no-store",
+            headers: {
+              Authorization: "Bearer " + (await account.getIdToken()),
+            },
+            signal: AbortSignal.timeout(6500),
+          });
+          if (!response.ok) throw Error();
+          const data = await response.json();
+          if (generation === current && !resolved) {
+            clearTimeout(timer);
+            show(data);
+          }
+        } catch {
+          if (generation === current && !resolved) {
+            clearTimeout(timer);
+            fail();
+          }
+        }
+      }
+      timer = setTimeout(fallback, 3500);
+      stop = onSnapshot(
+        doc(db, "userSubscriptions", account.uid),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (current !== generation || snap.metadata.fromCache) return;
+          resolved = true;
+          clearTimeout(timer);
+          show(snap.data());
+        },
+        () => {
+          resolved = false;
+          fallbackStarted = false;
+          void fallback();
+        },
+      );
     });
     return () => {
+      generation++;
+      clearTimeout(timer);
       off();
       stop?.();
     };
-  }, []);
+  }, [attempt]);
   const active =
     subscription?.status === "active" || subscription?.status === "trialing";
   return {
     user,
     subscription,
     active,
+    retry: () => setAttempt((n) => n + 1),
     loading,
     error,
     isInTrial: () => subscription?.status === "trialing",

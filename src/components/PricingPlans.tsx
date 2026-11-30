@@ -112,7 +112,7 @@ export default function PricingPlans({ onPlanSelect, loading = false }: PricingP
           {selectedPlan === 'yearly' && (
             <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
               <span className="bg-forest text-white px-4 py-1 rounded-full text-sm font-medium">
-                Save $9.65 annually
+                Nearly 2 months free
               </span>
             </div>
           )}
@@ -132,7 +132,7 @@ export default function PricingPlans({ onPlanSelect, loading = false }: PricingP
               </li>
               <li className="flex items-center">
                 <span className="text-forest mr-3"><Check className="line-icon" aria-hidden="true" /></span>
-                Save $9.65 annually vs. monthly
+                Nearly 2 months free compared with monthly billing
               </li>
               <li className="flex items-center">
                 <span className="text-forest mr-3"><Check className="line-icon" aria-hidden="true" /></span>

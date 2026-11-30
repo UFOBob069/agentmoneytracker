@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 import "./globals.css";
@@ -8,7 +9,7 @@ import Analytics from "../components/Analytics";
 export const metadata: Metadata = {
   title: "Agent Money Tracker - Real Estate Commission & Expense Tracking",
   description:
-    "Track your real estate deals, commissions, expenses, and mileage. Built specifically for real estate agents to manage their financial tracking.",
+    "Calculate real estate commission after your brokerage split, cap and fees. Track closings, MLS dues, mileage and expenses in one workspace for real estate agents.",
   metadataBase: new URL("https://www.agentmoneytracker.com"),
   openGraph: { siteName: "Agent Money Tracker", type: "website" },
   icons: { icon: "/favicon.ico" },
@@ -27,6 +28,13 @@ export default function RootLayout({
         <Header>
           <div className="min-h-[80vh]">{children}</div>
         </Header>
+        <footer className="wrapper foot">
+          <span>Agent Money Tracker</span>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/#faq">FAQ</Link>
+          <a href="mailto:support@agentmoneytracker.com">Contact support ↗</a>
+        </footer>
       </body>
     </html>
   );

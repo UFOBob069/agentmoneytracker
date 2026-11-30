@@ -1,12 +1,15 @@
 "use client";
 import { ChartColumn, ClipboardList, FileText, Folder, Plus, Receipt } from "lucide-react";
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
+import ExpenseImport from "../../components/ExpenseImport";
+import RecurringExpenses, {nextMonth} from "../../components/RecurringExpenses";
+import DealPicker from "../../components/DealPicker";
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { db, storage } from "../../firebase";
 import {
   collection,
-  addDoc,
+  writeBatch,
   query,
   where,
   onSnapshot,
@@ -25,8 +28,8 @@ import LedgerExport from "../../components/LedgerExport";
 import {entrySaved} from "../../components/Funnel";
 import {localDay} from "../../lib/ledger";
 
-const categories = [
-  "Mileage",
+const standardCategories = [
+  "MLS dues", "Board dues", "E&O insurance", "Listing photography", "Signs", "Staging",
   "Automotive",
   "Meals",
   "Software",
@@ -46,6 +49,7 @@ interface Expense {
   category: string;
   amount: number;
   notes: string;
+  dealId?: string;
   deal: string;
   receiptUrl?: string;
   [key: string]: unknown;
@@ -63,6 +67,7 @@ interface MileageEntry {
   miles?: number;
   costPerMile?: number;
   totalCost?: number;
+  dealId?: string;
   deal?: string;
   date?: string;
   notes?: string;
@@ -72,6 +77,9 @@ interface MileageEntry {
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Array<Expense>>([]);
+  const categories=[...new Set([...standardCategories,...expenses.map(e=>e.category).filter(c=>c && c!=="Mileage")])];
+  const [custom,setCustom]=useState("");
+  const [monthly,setMonthly]=useState(false);
   const [mileageEntries, setMileageEntries] = useState<Array<MileageEntry>>([]);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
@@ -79,7 +87,7 @@ export default function ExpensesPage() {
     category: "",
     amount: "",
     notes: "",
-    deal: "",
+    deal: "", dealId:"",
     receipt: null as File | null,
   });
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -143,6 +151,8 @@ export default function ExpensesPage() {
     setError("");
     setLoading(true);
     try {
+      const category=form.category==="__custom"?custom.trim():form.category;
+      if(!category || category.toLowerCase()==="mileage")throw Error("Choose a cash expense category. Record mileage on the Mileage page.");
       let receiptUrl = "";
       if (form.receipt) {
         const storageRef = ref(
@@ -156,18 +166,23 @@ export default function ExpensesPage() {
         await uploadTask;
         receiptUrl = await getDownloadURL(storageRef);
       }
-      const entry = await addDoc(collection(db, "expenses"), {
+      const entry = doc(collection(db,"expenses"));
+      const batch=writeBatch(db);
+      batch.set(entry,{
         userId: user.uid,
         date: form.date,
-        category: form.category,
+        category,
         amount: parseFloat(form.amount),
         notes: form.notes,
-        deal: form.deal,
+        deal: form.deal, dealId:form.dealId,
         receiptUrl,
         createdAt: Timestamp.now(),
       });
+      if(monthly)batch.set(doc(db,"userProfiles",user.uid),{userId:user.uid,recurringExpenses:{[entry.id]:{amount:Number(form.amount),category,notes:form.notes,deal:form.deal,dealId:form.dealId,anchor:Number(form.date.slice(8)),due:nextMonth(form.date,Number(form.date.slice(8)))}}},{merge:true});
+      await batch.commit();
+      setMonthly(false);setCustom("");
       entrySaved('expense',entry.id);
-      setForm({ date: localDay(), category: "", amount: "", notes: "", deal: "", receipt: null });
+      setForm({ date: localDay(), category: "", amount: "", notes: "", deal: "", dealId:"", receipt: null });
       setUploadProgress(null);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to add expense";
@@ -223,7 +238,7 @@ export default function ExpensesPage() {
         category: editForm.category,
         amount: toNumber(editForm.amount),
         notes: editForm.notes || "",
-        deal: editForm.deal || "",
+        deal: editForm.deal || "", dealId:editForm.dealId||"",
       });
       closeEditModal();
     } catch {
@@ -297,6 +312,7 @@ export default function ExpensesPage() {
           <Metric icon={Folder} label="Categories" detail="Active categories">{Object.keys(expensesByCategory).length}</Metric>
         </dl>
 
+          <RecurringExpenses uid={user.uid}/><ExpenseImport uid={user.uid}/>
           {/* Add Expense Form */}
           <div className="workspace-panel p-8 mb-8">
             <div className="flex items-center gap-3 mb-6">
@@ -333,7 +349,9 @@ export default function ExpensesPage() {
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
+                  <option value="__custom">Add custom category…</option>
                 </select>
+                {form.category==="__custom"&&<label>Custom category<input required maxLength={80} value={custom} onChange={e=>setCustom(e.target.value)} className="w-full border border-rule p-3"/></label>}
               </div>
               
               <div>
@@ -379,6 +397,8 @@ export default function ExpensesPage() {
                     <p className="text-sm text-muted">Supports images and PDFs</p>
                   </div>
                 </div>
+                <label className="text-action">Take a receipt photo<input name="receipt" type="file" accept="image/*" capture="environment" className="block" onChange={handleChange}/></label>
+                {form.receipt && <p>Selected receipt: {form.receipt.name}</p>}
                 {uploadProgress !== null && (
                   <div className="mt-3">
                     <div className="flex justify-between text-sm text-muted mb-1">
@@ -397,16 +417,10 @@ export default function ExpensesPage() {
               
               <div className="md:col-span-2">
                 <label className="block text-sm font-semibold text-ink mb-2">Tag to Deal (optional)</label>
-                <input 
-                  type="text" 
-                  name="deal" 
-                  value={form.deal} 
-                  onChange={handleChange} 
-                  placeholder="Deal address or ID" 
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
-                />
+                <DealPicker uid={user.uid} label={form.deal} id={form.dealId} onSelect={(deal,dealId)=>setForm(f=>({...f,deal,dealId}))}/>
               </div>
               
+              <label><input type="checkbox" checked={monthly} onChange={e=>setMonthly(e.target.checked)}/> Repeat monthly · review each occurrence before recording</label>
               <div className="md:col-span-2 flex flex-col items-end gap-3">
                 {error && (
                   <div className="bg-danger-soft border border-danger-line text-danger px-4 py-3 rounded-lg text-sm w-full">
@@ -535,7 +549,7 @@ export default function ExpensesPage() {
                   <label className="block text-sm font-semibold text-ink mb-2">Category</label>
                   <select name="category" value={editForm.category || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" required>
                     <option value="">Select category...</option>
-                    {categories.map((cat) => (
+                    {[...new Set([...categories, editForm.category || "Other"])].map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
@@ -550,7 +564,7 @@ export default function ExpensesPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Deal</label>
-                  <input type="text" name="deal" value={editForm.deal || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                  <DealPicker uid={user.uid} label={editForm.deal||""} id={editForm.dealId} onSelect={(deal,dealId)=>setEditForm(f=>({...f,deal,dealId}))}/>
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
                   <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-lg bg-paper text-ink font-semibold">Cancel</button>
