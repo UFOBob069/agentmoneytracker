@@ -1,10 +1,13 @@
 "use client";
+import { Banknote, ChartColumn, ClipboardList, Gauge, Plus } from "lucide-react";
+import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { db, auth } from "../../firebase";
-import { collection, addDoc, query, where, onSnapshot, Timestamp, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
-import SubscriptionGuard from "../../components/SubscriptionGuard";
+import { db } from "../../firebase";
+import { collection, getDoc, addDoc, query, where, onSnapshot, Timestamp, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { useWorkspaceUser } from "../../components/SubscriptionGuard";
+import LedgerExport from "../../components/LedgerExport";
+import {entrySaved} from "../../components/Funnel";
+import {localDay,mileageRate} from "../../lib/ledger";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
@@ -74,36 +77,28 @@ async function getMiles(begin: string, end: string) {
 }
 
 // Utility function to convert array of objects to CSV
-function arrayToCSV(items: MileageEntry[]): string {
-  if (!items.length) return '';
-  const replacer = (key: string, value: unknown) => (value === null || value === undefined ? '' : value);
-  const header = Object.keys(items[0]);
-  const csv = [
-    header.join(','),
-    ...items.map(row =>
-      header.map(fieldName => JSON.stringify(row[fieldName], replacer)).join(',')
-    ),
-  ].join('\r\n');
-  return csv;
-}
 
-function downloadCSV(data: MileageEntry[], filename: string) {
-  const csv = arrayToCSV(data);
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  window.URL.revokeObjectURL(url);
-}
 
 export default function MileagePage() {
   const [mileageEntries, setMileageEntries] = useState<MileageEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<unknown>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const user = useWorkspaceUser();
+  const [readFailed, setReadFailed] = useState(false);
   const [trackingMethod, setTrackingMethod] = useState<'address' | 'odometer'>('address');
+  const [timeZone,setTimeZone]=useState<string>();
+  const dateTouched=useRef(false);
+  useEffect(()=>{
+    if(!user)return;
+    let current=true;
+    getDoc(doc(db,'userProfiles',user.uid)).then(snap=>{
+      const zone=snap.data()?.timezone;
+      if(!current||!zone)return;
+      const date=localDay(new Date(),zone);
+      setTimeZone(zone);
+      if(!dateTouched.current)setForm(f=>({...f,date,costPerMile:String(mileageRate(date)??'')}));
+    }).catch(()=>{});
+    return ()=>{current=false;};
+  },[user]);
   const [form, setForm] = useState({
     beginAddress: "",
     endAddress: "",
@@ -111,9 +106,9 @@ export default function MileagePage() {
     odometerEnd: "",
     roundTrip: false,
     miles: "",
-    costPerMile: "0.67",
+    costPerMile: String(mileageRate(localDay()) ?? ""),
     deal: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: localDay(),
     notes: "",
   });
   const [error, setError] = useState("");
@@ -122,7 +117,6 @@ export default function MileagePage() {
   const [calculatedMiles, setCalculatedMiles] = useState<number | null>(null);
   const [beginSuggestions, setBeginSuggestions] = useState<string[]>([]);
   const [endSuggestions, setEndSuggestions] = useState<string[]>([]);
-  const router = useRouter();
   const beginTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
   const endTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -131,21 +125,11 @@ export default function MileagePage() {
   const [editLoading, setEditLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Auth guard
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user: unknown) => {
-      setUser(user);
-      setAuthLoading(false);
-      if (!user) router.replace("/signin");
-    });
-    return () => unsub();
-  }, [router]);
 
   // Fetch mileage entries for current user
   useEffect(() => {
-    if (!user) return;
     setLoading(true);
-    const q = query(collection(db, "mileage"), where("userId", "==", (user as { uid: string }).uid));
+    const q = query(collection(db, "mileage"), where("userId", "==", user.uid));
     const unsub = onSnapshot(q, (snapshot: QuerySnapshot<DocumentData>) => {
       const entries = snapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({ 
         id: doc.id, 
@@ -159,17 +143,19 @@ export default function MileagePage() {
       });
       setMileageEntries(entries);
       setLoading(false);
-    });
+    }, () => setReadFailed(true));
     return () => unsub();
   }, [user]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
+    if(name==="date"||name==="costPerMile")dateTouched.current=true;
     
     setForm((f) => ({ 
       ...f, 
-      [name]: type === "checkbox" ? checked : value 
+      [name]: type === "checkbox" ? checked : value,
+      ...(name === "date" ? {costPerMile: String(mileageRate(value) ?? "")} : {})
     }));
 
     if (name === "beginAddress") {
@@ -186,7 +172,7 @@ export default function MileagePage() {
       }, 300);
       setCalculatedMiles(null);
     }
-    if (name === "roundTrip") {
+    if (["roundTrip","odometerStart","odometerEnd"].includes(name)) {
       setCalculatedMiles(null);
     }
   };
@@ -238,7 +224,6 @@ export default function MileagePage() {
     setError("");
     setSubmitting(true);
     try {
-      if (!user) throw new Error("You must be signed in.");
       
       let miles = calculatedMiles;
       if (miles == null) {
@@ -258,11 +243,12 @@ export default function MileagePage() {
       
       if (miles == null) throw new Error("Could not calculate miles.");
       
-      const costPerMile = parseFloat(form.costPerMile) || 0.67;
-      const totalCost = miles * costPerMile;
+      const costPerMile = parseFloat(form.costPerMile);
+      if (!Number.isFinite(costPerMile) || costPerMile < 0) throw new Error("Enter a valid rate for this trip.");
+      const totalCost = Math.round(miles * costPerMile * 100) / 100;
 
       const mileageData: Partial<MileageEntry> = {
-        userId: (user as { uid: string }).uid,
+        userId: user.uid,
         roundTrip: form.roundTrip,
         miles: miles,
         costPerMile: costPerMile,
@@ -282,7 +268,9 @@ export default function MileagePage() {
         mileageData.odometerEnd = parseFloat(form.odometerEnd);
       }
 
-      await addDoc(collection(db, "mileage"), mileageData);
+      const entry = await addDoc(collection(db, "mileage"), mileageData);
+      entrySaved("mileage",entry.id);
+      dateTouched.current=false;
       
       setForm({ 
         beginAddress: "", 
@@ -291,9 +279,9 @@ export default function MileagePage() {
         odometerEnd: "",
         roundTrip: false, 
         miles: "", 
-        costPerMile: "0.67", 
+        costPerMile: String(mileageRate(localDay(new Date(),timeZone)) ?? ""),
         deal: "", 
-        date: new Date().toISOString().slice(0, 10), 
+        date: localDay(new Date(),timeZone),
         notes: "" 
       });
       setCalculatedMiles(null);
@@ -331,12 +319,11 @@ export default function MileagePage() {
       const docRef = doc(db, "mileage", editingEntry.id);
       const toNumber = (val: string | number | undefined) => typeof val === 'number' ? val : parseFloat(val || '0') || 0;
       await updateDoc(docRef, {
-        beginAddress: editForm.beginAddress,
-        endAddress: editForm.endAddress,
+        ...(editingEntry.odometerStart == null ? {beginAddress: editForm.beginAddress || "", endAddress: editForm.endAddress || ""} : {}),
         roundTrip: !!editForm.roundTrip,
         miles: toNumber(editForm.miles),
         costPerMile: toNumber(editForm.costPerMile),
-        totalCost: toNumber(editForm.totalCost),
+        totalCost: Math.round(toNumber(editForm.miles)*toNumber(editForm.costPerMile)*100)/100,
         deal: editForm.deal || "",
         date: editForm.date || "",
         notes: editForm.notes || "",
@@ -364,119 +351,71 @@ export default function MileagePage() {
   const totalCost = mileageEntries.reduce((sum, entry) => sum + (entry.totalCost || 0), 0);
   const averageCostPerMile = totalMiles > 0 ? totalCost / totalMiles : 0;
 
-  if (authLoading || loading) {
+  if (readFailed) return <WorkspaceReadError />;
+  if (loading) {
     return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+      <main className="workspace min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <div className="text-gray-600 text-lg font-medium">Loading mileage tracker...</div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-forest mx-auto mb-4"></div>
+          <div className="text-muted text-lg font-medium">Loading mileage tracker...</div>
         </div>
       </main>
     );
   }
 
   return (
-    <SubscriptionGuard>
-      <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-        <div className="max-w-7xl mx-auto px-4 py-8">
-          {/* Header Section */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h1 className="text-4xl font-bold text-gray-900 mb-2">Mileage Tracking</h1>
-                <p className="text-gray-600 text-lg">Log and track your business mileage</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => downloadCSV(mileageEntries, 'mileage.csv')}
-                  className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-                >
-                  📥 Download CSV
-                </button>
-                <button
-                  onClick={() => router.push('/dashboard')}
-                  className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-                >
-                  📊 Dashboard
-                </button>
-              </div>
-            </div>
-          </div>
+    <>
+      <main className="workspace min-h-screen">
+        <div className="workspace-inner">
+          {mileageEntries.some(row=>row.date && mileageRate(row.date)!==undefined && row.costPerMile!==mileageRate(row.date)) && <p className="notice">Some trips use a different rate from the IRS business rate for their date. Review them in Mileage History before exporting. Custom rates can be intentional.</p>}
 
-          {/* Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                  <span className="text-2xl">🚗</span>
-                </div>
-                <span className="text-blue-600 text-sm font-medium">Total Miles</span>
-              </div>
-              <div className="text-3xl font-bold text-gray-900 mb-1">{totalMiles.toFixed(1)}</div>
-              <p className="text-gray-500 text-sm">Business miles logged</p>
-            </div>
-            
-            <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                  <span className="text-2xl">💰</span>
-                </div>
-                <span className="text-green-600 text-sm font-medium">Total Deduction</span>
-              </div>
-              <div className="text-3xl font-bold text-gray-900 mb-1">${totalCost.toFixed(2)}</div>
-              <p className="text-gray-500 text-sm">Tax deductible amount</p>
-            </div>
-            
-            <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                  <span className="text-2xl">📊</span>
-                </div>
-                <span className="text-purple-600 text-sm font-medium">Avg Rate</span>
-              </div>
-              <div className="text-3xl font-bold text-gray-900 mb-1">${averageCostPerMile.toFixed(2)}</div>
-              <p className="text-gray-500 text-sm">Per mile average</p>
-            </div>
-          </div>
+        <WorkspaceHeading title="Mileage" description="Log business trips and keep a record of your mileage deductions.">
+          <LedgerExport filename="mileage.csv" rows={mileageEntries} columns={[["date", "Trip date"], ["beginAddress", "From"], ["endAddress", "To"], ["roundTrip", "Round trip"], ["odometerStart", "Start odometer"], ["odometerEnd", "End odometer"], ["miles", "Miles"], ["costPerMile", "Rate per mile"], ["totalCost", "Mileage deduction"], ["deal", "Deal"], ["notes", "Notes"]]}/>
+        </WorkspaceHeading>
+
+
+          <dl className="workspace-metrics">
+          <Metric icon={Gauge} label="Total Miles" detail="Business miles logged">{totalMiles.toFixed(1)}</Metric>
+          <Metric icon={Banknote} label="Total Deduction" detail="Tax deductible amount">${totalCost.toFixed(2)}</Metric>
+          <Metric icon={ChartColumn} label="Avg Rate" detail="Per mile average">${averageCostPerMile.toFixed(2)}</Metric>
+        </dl>
 
           {/* Add Mileage Form */}
-          <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
+          <div className="workspace-panel p-8 mb-8">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center">
-                <span className="text-xl">➕</span>
-              </div>
+              <span className="section-icon"><Plus aria-hidden="true" /></span>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Log New Mileage</h2>
-                <p className="text-gray-500 text-sm">Enter trip details and calculate distance automatically</p>
+                <h2 className="text-2xl font-bold text-ink">Log New Mileage</h2>
+                <p className="text-muted text-sm">Enter trip details and calculate distance automatically</p>
               </div>
             </div>
             
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Tracking Method Toggle */}
-              <div className="bg-gray-50 rounded-xl p-4">
-                <label className="block text-sm font-semibold text-gray-700 mb-3">Tracking Method</label>
+              <div className="bg-paper rounded-lg p-4">
+                <label className="block text-sm font-semibold text-ink mb-3">Tracking Method</label>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setTrackingMethod('address')}
                     className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
                       trackingMethod === 'address'
-                        ? 'bg-blue-600 text-white shadow-md'
-                        : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                        ? 'bg-forest text-white shadow-md'
+                        : 'bg-white text-ink border border-rule hover:bg-paper'
                     }`}
                   >
-                    📍 Address-based
+                    Address-based
                   </button>
                   <button
                     type="button"
                     onClick={() => setTrackingMethod('odometer')}
                     className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
                       trackingMethod === 'odometer'
-                        ? 'bg-blue-600 text-white shadow-md'
-                        : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                        ? 'bg-forest text-white shadow-md'
+                        : 'bg-white text-ink border border-rule hover:bg-paper'
                     }`}
                   >
-                    🚗 Odometer-based
+                    Odometer-based
                   </button>
                 </div>
               </div>
@@ -485,42 +424,42 @@ export default function MileagePage() {
               {trackingMethod === 'address' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="relative">
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Begin Address</label>
+                    <label className="block text-sm font-semibold text-ink mb-2">Begin Address</label>
                     <input 
                       type="text" 
                       name="beginAddress" 
                       value={form.beginAddress} 
                       onChange={handleChange} 
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                       required={trackingMethod === 'address'}
                       autoComplete="off" 
                       placeholder="Enter starting address"
                     />
                     {beginSuggestions.length > 0 && (
-                      <ul className="absolute z-10 bg-white border border-gray-200 rounded-xl w-full mt-1 shadow-lg max-h-40 overflow-y-auto">
+                      <ul className="absolute z-10 bg-white border border-rule rounded-lg w-full mt-1 shadow-lg max-h-40 overflow-y-auto">
                         {beginSuggestions.map((s, i) => (
-                          <li key={i} className="px-4 py-3 hover:bg-blue-50 cursor-pointer transition-colors" onClick={() => selectBegin(s)}>{s}</li>
+                          <li key={i} className="px-4 py-3 hover:bg-mist cursor-pointer transition-colors" onClick={() => selectBegin(s)}>{s}</li>
                         ))}
                       </ul>
                     )}
                   </div>
                   
                   <div className="relative">
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">End Address</label>
+                    <label className="block text-sm font-semibold text-ink mb-2">End Address</label>
                     <input 
                       type="text" 
                       name="endAddress" 
                       value={form.endAddress} 
                       onChange={handleChange} 
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                       required={trackingMethod === 'address'}
                       autoComplete="off" 
                       placeholder="Enter destination address"
                     />
                     {endSuggestions.length > 0 && (
-                      <ul className="absolute z-10 bg-white border border-gray-200 rounded-xl w-full mt-1 shadow-lg max-h-40 overflow-y-auto">
+                      <ul className="absolute z-10 bg-white border border-rule rounded-lg w-full mt-1 shadow-lg max-h-40 overflow-y-auto">
                         {endSuggestions.map((s, i) => (
-                          <li key={i} className="px-4 py-3 hover:bg-blue-50 cursor-pointer transition-colors" onClick={() => selectEnd(s)}>{s}</li>
+                          <li key={i} className="px-4 py-3 hover:bg-mist cursor-pointer transition-colors" onClick={() => selectEnd(s)}>{s}</li>
                         ))}
                       </ul>
                     )}
@@ -532,109 +471,109 @@ export default function MileagePage() {
               {trackingMethod === 'odometer' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Start Odometer</label>
+                    <label className="block text-sm font-semibold text-ink mb-2">Start Odometer</label>
                     <input 
                       type="number" 
                       name="odometerStart" 
                       value={form.odometerStart} 
                       onChange={handleChange} 
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                       required={trackingMethod === 'odometer'}
                       placeholder="e.g., 12345"
                       step="0.1"
                       min="0"
                     />
-                    <p className="text-xs text-gray-500 mt-1">Beginning of day reading</p>
+                    <p className="text-xs text-muted mt-1">Beginning of day reading</p>
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">End Odometer</label>
+                    <label className="block text-sm font-semibold text-ink mb-2">End Odometer</label>
                     <input 
                       type="number" 
                       name="odometerEnd" 
                       value={form.odometerEnd} 
                       onChange={handleChange} 
-                      className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                       required={trackingMethod === 'odometer'}
                       placeholder="e.g., 12450"
                       step="0.1"
                       min="0"
                     />
-                    <p className="text-xs text-gray-500 mt-1">End of day reading</p>
+                    <p className="text-xs text-muted mt-1">End of day reading</p>
                   </div>
                 </div>
               )}
 
               {trackingMethod === 'address' && (
-                <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                <div className="flex items-center gap-3 p-3 bg-paper rounded-lg">
                   <input 
                     type="checkbox" 
                     name="roundTrip" 
                     checked={form.roundTrip} 
                     onChange={handleChange} 
                     id="roundTrip" 
-                    className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                    className="w-4 h-4 text-forest rounded focus:ring-forest"
                   />
-                  <label htmlFor="roundTrip" className="text-sm font-medium text-gray-700">Round Trip</label>
+                  <label htmlFor="roundTrip" className="text-sm font-medium text-ink">Round Trip</label>
                 </div>
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Cost per Mile</label>
+                  <label className="block text-sm font-semibold text-ink mb-2">Cost per Mile</label>
                   <input 
                     type="number" 
                     name="costPerMile" 
                     value={form.costPerMile} 
                     onChange={handleChange} 
-                    step="0.01" 
+                    step="any"
                     min="0" 
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                     required 
                   />
-                  <p className="text-xs text-gray-500 mt-1">Current IRS rate: $0.67/mile</p>
+                  <p className="text-xs text-muted mt-1">{mileageRate(form.date) === undefined ? "Enter a rate for this trip date." : "IRS business rate for this date: $" + mileageRate(form.date) + "/mile"}</p>
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Date</label>
+                  <label className="block text-sm font-semibold text-ink mb-2">Date</label>
                   <input 
                     type="date" 
                     name="date" 
                     value={form.date} 
                     onChange={handleChange} 
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                     required 
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Tag to Deal (optional)</label>
+                  <label className="block text-sm font-semibold text-ink mb-2">Tag to Deal (optional)</label>
                   <input 
                     type="text" 
                     name="deal" 
                     value={form.deal} 
                     onChange={handleChange} 
                     placeholder="Deal address or ID" 
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" 
+                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Notes (optional)</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Notes (optional)</label>
                 <textarea 
                   name="notes" 
                   value={form.notes} 
                   onChange={handleChange} 
                   rows={3}
                   placeholder="Additional trip details..." 
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all resize-none"
                 />
               </div>
 
               <div className="space-y-4">
                 {error && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
+                  <div className="bg-danger-soft border border-danger-line text-danger px-4 py-3 rounded-lg text-sm">
                     {error}
                   </div>
                 )}
@@ -643,23 +582,23 @@ export default function MileagePage() {
                   <button 
                     type="button" 
                     onClick={handleCalculateMiles} 
-                    disabled={calculating || (trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))} 
-                    className="flex-1 bg-gray-100 text-gray-700 px-6 py-3 rounded-xl font-semibold shadow hover:bg-gray-200 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+ disabled={calculating || (trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))}
+                    className="flex-1 bg-paper text-ink px-6 py-3 rounded-lg font-semibold shadow hover:bg-rule transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {calculating ? "Calculating..." : "Calculate Miles"}
                   </button>
                   
                   <button 
                     type="submit" 
-                    disabled={submitting || (!calculatedMiles && ((trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))))} 
-                    className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed transform hover:-translate-y-1"
+ disabled={submitting || (!calculatedMiles && ((trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))))}
+                    className="flex-1 bg-forest text-white px-6 py-3 rounded-lg font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed "
                   >
                     {submitting ? "Adding..." : "Add Mileage Entry"}
                   </button>
                 </div>
                 
                 {calculatedMiles !== null && (
-                  <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl text-sm text-center font-semibold">
+                  <div className="bg-mist border border-rule text-forest px-4 py-3 rounded-lg text-sm text-center font-semibold">
                     {calculatedMiles.toFixed(2)} miles {trackingMethod === 'address' && form.roundTrip ? "(round trip)" : ""}
                   </div>
                 )}
@@ -668,73 +607,71 @@ export default function MileagePage() {
           </div>
 
           {/* Mileage Entries Table */}
-          <div className="bg-white rounded-2xl shadow-lg p-8">
+          <div className="workspace-panel p-8">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
-                <span className="text-xl">📋</span>
-              </div>
+              <span className="section-icon"><ClipboardList aria-hidden="true" /></span>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Mileage History</h2>
-                <p className="text-gray-500 text-sm">{mileageEntries.length} trip{mileageEntries.length !== 1 ? 's' : ''} logged</p>
+                <h2 className="text-2xl font-bold text-ink">Mileage History</h2>
+                <p className="text-muted text-sm">{mileageEntries.length} trip{mileageEntries.length !== 1 ? 's' : ''} logged</p>
               </div>
             </div>
             
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Date</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Details</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Miles</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Rate</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Total</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Deal</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Notes</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Actions</th>
+                  <tr className="bg-paper border-b border-rule">
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Date</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Details</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Miles</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Rate</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Total</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Deal</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Notes</th>
+                    <th className="px-4 py-3 text-left font-semibold text-ink">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {mileageEntries.map((entry) => (
-                    <tr key={entry.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-3 text-gray-600">{String(entry.date ?? "")}</td>
+                    <tr key={entry.id} className="border-b border-rule hover:bg-paper transition-colors">
+                      <td className="px-4 py-3 text-muted">{String(entry.date ?? "")}</td>
                       <td className="px-4 py-3">
-                        {entry.odometerStart && entry.odometerEnd ? (
+                        {entry.odometerStart != null && entry.odometerEnd != null ? (
                           <div className="text-sm">
-                            <div className="font-medium">🚗 Odometer</div>
-                            <div className="text-gray-600">
+                            <div className="font-medium">Odometer</div>
+                            <div className="text-muted">
                               {entry.odometerStart} → {entry.odometerEnd}
                             </div>
                           </div>
                         ) : (
                           <div className="text-sm">
-                            <div className="font-medium">📍 Address</div>
-                            <div className="text-gray-600">
+                            <div className="font-medium">Address</div>
+                            <div className="text-muted">
                               {String(entry.beginAddress ?? "").split(',')[0]} → {String(entry.endAddress ?? "").split(',')[0]}
                             </div>
                           </div>
                         )}
-                        {entry.roundTrip && !entry.odometerStart && (
-                          <div className="text-xs text-blue-600 font-medium mt-1">Round Trip</div>
+                        {entry.roundTrip && entry.odometerStart == null && (
+                          <div className="text-xs text-forest font-medium mt-1">Round Trip</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-blue-600">{(entry.miles || 0).toFixed(1)}</td>
-                      <td className="px-4 py-3 text-gray-600">${(entry.costPerMile || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3 font-semibold text-green-600">${(entry.totalCost || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3 text-gray-600">{String(entry.deal ?? "") || "-"}</td>
-                      <td className="px-4 py-3 text-gray-600 max-w-xs truncate" title={String(entry.notes ?? "")}>
+                      <td className="px-4 py-3 font-semibold text-forest">{(entry.miles || 0).toFixed(1)}</td>
+                      <td className="px-4 py-3 text-muted">${(entry.costPerMile || 0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td>
+                      <td className="px-4 py-3 font-semibold text-forest">${(entry.totalCost || 0).toFixed(2)}</td>
+                      <td className="px-4 py-3 text-muted">{String(entry.deal ?? "") || "-"}</td>
+                      <td className="px-4 py-3 text-muted max-w-xs truncate" title={String(entry.notes ?? "")}>
                         {String(entry.notes ?? "") || "-"}
                       </td>
                       <td className="px-4 py-3">
                         <button
                           onClick={() => openEditModal(entry)}
-                          className="text-blue-600 hover:text-blue-800 font-medium mr-2"
+                          className="text-forest hover:text-forest font-medium mr-2"
                         >
-                          ✏️ Edit
+                          Edit
                         </button>
                         <button
                           onClick={() => handleDelete(entry.id)}
-                          disabled={deletingId === entry.id}
-                          className="text-red-600 hover:text-red-800 font-medium disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+ disabled={deletingId === entry.id}
+                          className="text-danger hover:text-danger font-medium disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                         >
                           {deletingId === entry.id ? "Deleting..." : "Delete"}
                         </button>
@@ -743,9 +680,9 @@ export default function MileagePage() {
                   ))}
                   {mileageEntries.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="text-center text-gray-400 py-8">
+                      <td colSpan={8} className="text-center text-muted py-8">
                         <div className="flex flex-col items-center gap-2">
-                          <span className="text-4xl">🚗</span>
+                          <span className="text-4xl"><Gauge aria-hidden="true" className="line-icon" /></span>
                           <p className="text-lg font-medium">No mileage entries yet</p>
                           <p className="text-sm">Log your first trip to get started!</p>
                         </div>
@@ -759,52 +696,52 @@ export default function MileagePage() {
         </div>
         {/* Edit Mileage Modal */}
         {editModalOpen && editingEntry && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
-            <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-lg relative">
-              <button onClick={closeEditModal} className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 text-2xl">&times;</button>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+            <div className="workspace-dialog p-8 w-full max-w-lg relative">
+              <button onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
               <h3 className="text-2xl font-bold mb-4">Edit Mileage Entry</h3>
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Date</label>
-                  <input type="date" name="date" value={editForm.date || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
+                  <label className="block text-sm font-semibold text-ink mb-2">Date</label>
+                  <input type="date" name="date" value={editForm.date || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Begin Address</label>
-                  <input type="text" name="beginAddress" value={editForm.beginAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
+                  <label className="block text-sm font-semibold text-ink mb-2">Begin Address</label>
+                  <input type="text" name="beginAddress" disabled={editingEntry.odometerStart != null} value={editForm.beginAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" required />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">End Address</label>
-                  <input type="text" name="endAddress" value={editForm.endAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" required />
+                  <label className="block text-sm font-semibold text-ink mb-2">End Address</label>
+                  <input type="text" name="endAddress" disabled={editingEntry.odometerStart != null} value={editForm.endAddress || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" required />
                 </div>
-                {!editingEntry.odometerStart && (
+                {editingEntry.odometerStart == null && (
                   <div className="flex items-center gap-3">
-                    <input type="checkbox" name="roundTrip" checked={!!editForm.roundTrip} onChange={handleEditChange} id="editRoundTrip" className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500" />
-                    <label htmlFor="editRoundTrip" className="text-sm font-medium text-gray-700">Round Trip</label>
+                    <input type="checkbox" name="roundTrip" checked={!!editForm.roundTrip} onChange={handleEditChange} id="editRoundTrip" className="w-4 h-4 text-forest rounded focus:ring-forest" />
+                    <label htmlFor="editRoundTrip" className="text-sm font-medium text-ink">Round Trip</label>
                   </div>
                 )}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Miles</label>
-                  <input type="number" name="miles" value={editForm.miles || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <label className="block text-sm font-semibold text-ink mb-2">Miles</label>
+                  <input type="number" min="0" step="any" name="miles" value={editForm.miles || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Cost per Mile</label>
-                  <input type="number" name="costPerMile" value={editForm.costPerMile || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <label className="block text-sm font-semibold text-ink mb-2">Cost per Mile</label>
+                  <input type="number" step="any" min="0" name="costPerMile" value={editForm.costPerMile ?? ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Total Cost</label>
-                  <input type="number" name="totalCost" value={editForm.totalCost || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <label className="block text-sm font-semibold text-ink mb-2">Total Cost</label>
+                  <input type="number" readOnly name="totalCost" value={(Number(editForm.costPerMile||0)*Number(editForm.miles||0)).toFixed(2)} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Deal</label>
-                  <input type="text" name="deal" value={editForm.deal || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                  <label className="block text-sm font-semibold text-ink mb-2">Deal</label>
+                  <input type="text" name="deal" value={editForm.deal || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">Notes</label>
-                  <textarea name="notes" value={editForm.notes || ''} onChange={handleEditChange} rows={3} className="w-full px-4 py-3 border border-gray-300 rounded-xl resize-none" />
+                  <label className="block text-sm font-semibold text-ink mb-2">Notes</label>
+                  <textarea name="notes" value={editForm.notes || ''} onChange={handleEditChange} rows={3} className="w-full px-4 py-3 border border-rule rounded-lg resize-none" />
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
-                  <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-xl bg-gray-100 text-gray-700 font-semibold">Cancel</button>
-                  <button type="submit" disabled={editLoading} className="px-6 py-2 rounded-xl bg-blue-600 text-white font-semibold shadow hover:bg-blue-700 disabled:opacity-60">
+                  <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-lg bg-paper text-ink font-semibold">Cancel</button>
+                  <button type="submit" disabled={editLoading} className="px-6 py-2 rounded-lg bg-forest text-white font-semibold shadow hover:bg-forest disabled:opacity-60">
                     {editLoading ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>
@@ -813,6 +750,6 @@ export default function MileagePage() {
           </div>
         )}
       </main>
-    </SubscriptionGuard>
+    </>
   );
-} 
+}

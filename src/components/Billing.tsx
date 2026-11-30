@@ -1,0 +1,67 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useSubscription } from "../hooks/useSubscription";
+import { plans } from "../lib/offer";
+export default function Billing() {
+  const { subscription: s, user, loading, error } = useSubscription();
+  const [issue, setIssue] = useState(""),
+    [busy, setBusy] = useState(false);
+  const plan = s?.planType && plans[s.planType];
+  const date = s?.status === "trialing" ? s.trialEnd : s?.currentPeriodEnd;
+  return (
+    <section id="billing" className="tool-panel">
+      <h2>Billing & subscription</h2>
+      {loading ? (
+        <p>Checking your plan…</p>
+      ) : (
+        <>
+          <p>
+            {s?.status ?? "No active subscription"}
+            {plan
+              ? " · " + plan.label + " plan · " + plan.price + "/" + plan.period
+              : ""}
+          </p>
+          {date && (
+            <p>
+              {s?.status === "trialing" ? "Trial ends" : "Billing period ends"}{" "}
+              {date.toLocaleDateString()}
+            </p>
+          )}
+          {s?.stripeCustomerId ? (
+            <button
+              type="button"
+              className="action"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setIssue("");
+                try {
+                  const r = await fetch("/api/stripe/create-portal-session", {
+                    method: "POST",
+                    headers: {
+                      Authorization: "Bearer " + (await user?.getIdToken()),
+                    },
+                  });
+                  const data = await r.json();
+                  if (!r.ok) throw Error(data.error);
+                  location.assign(data.url);
+                } catch {
+                  setIssue("Could not open billing. Please try again.");
+                  setBusy(false);
+                }
+              }}
+            >
+              Manage billing and cancellation
+            </button>
+          ) : (
+            <Link className="action" href="/signup">
+              View plans
+            </Link>
+          )}
+        </>
+      )}
+      {(error || issue) && <p role="alert">{error || issue}</p>}
+    </section>
+  );
+}

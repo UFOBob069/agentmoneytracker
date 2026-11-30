@@ -1,158 +1,121 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { stripe } from '../../../../lib/stripe';
-import { adminDb } from '../../../../lib/firebaseAdmin';
-import { randomUUID } from 'crypto';
-import Stripe from 'stripe';
-
-type StripeSubscriptionWithPeriod = Stripe.Subscription & {
-  current_period_start: number;
-  current_period_end: number;
-};
-
-export async function POST(request: NextRequest) {
-  const requestId = randomUUID();
-  const body = await request.text();
-  const signature = request.headers.get('stripe-signature');
-  
-  if (!signature) {
-    console.error('[webhook] missing signature', { requestId });
-    return NextResponse.json({ error: 'Missing signature', requestId }, { status: 400 });
-  }
-  if (!process.env.STRIPE_WEBHOOK_SECRET) {
-    console.error('[webhook] missing STRIPE_WEBHOOK_SECRET', { requestId });
-    return NextResponse.json({ error: 'Webhook secret not configured', requestId }, { status: 500 });
-  }
-  if (!stripe) {
-    console.error('[webhook] stripe not initialized', { requestId, hasSecret: !!process.env.STRIPE_SECRET_KEY });
-    return NextResponse.json({ error: 'Stripe is not initialized', requestId }, { status: 500 });
-  }
-
+import { NextResponse } from "next/server";
+import type Stripe from "stripe";
+import { stripe } from "../../../../lib/stripe";
+import { adminDb } from "../../../../lib/firebaseAdmin";
+export async function POST(request: Request) {
+  if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET)
+    return new Response("Webhook unavailable", { status: 503 });
   let event: Stripe.Event;
   try {
     event = stripe.webhooks.constructEvent(
-      body,
-      signature,
-      process.env.STRIPE_WEBHOOK_SECRET
+      await request.text(),
+      request.headers.get("stripe-signature") || "",
+      process.env.STRIPE_WEBHOOK_SECRET,
     );
-  } catch (err) {
-    console.error('[webhook] signature verification failed', { requestId, error: err instanceof Error ? err.message : String(err) });
-    return NextResponse.json({ error: 'Invalid signature', requestId }, { status: 400 });
+  } catch {
+    return new Response("Invalid signature", { status: 400 });
   }
-
   try {
-    console.log('[webhook] processing event', { requestId, eventType: event.type });
-    
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session;
-        console.log('[webhook] checkout.session.completed - session data', { 
-          requestId, 
-          hasMetadata: !!session.metadata,
-          hasCustomer: !!session.customer,
-          hasSubscription: !!session.subscription
-        });
-        
-        if (session.metadata?.userId && session.customer) {
-          const userId = session.metadata.userId;
-          const customerId = typeof session.customer === 'string' ? session.customer : session.customer.id;
-          
-          // Get promotion code from the session
-          let promotionCode = null;
-          if (session.total_details?.amount_discount && session.total_details.amount_discount > 0) {
-            // If there's a discount, try to get the promotion code
-            promotionCode = session.metadata?.promotionCode || 'PROMO_APPLIED';
-          }
-          
-          console.log('[webhook] attempting to write to Firestore', { requestId, userId, customerId });
-          
-          try {
-            const subscriptionRef = adminDb.collection('userSubscriptions').doc(userId);
-            await subscriptionRef.set({
-              userId,
-              stripeCustomerId: customerId,
-              stripeSubscriptionId: session.subscription as string,
-              status: 'trialing',
-              couponCode: promotionCode,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            }, { merge: true });
-            console.log('[webhook] checkout.session.completed -> seed subscription created', { requestId, userId, promotionCode });
-          } catch (firestoreError) {
-            console.error('[webhook] Firestore write failed', { 
-              requestId, 
-              userId, 
-              error: firestoreError instanceof Error ? firestoreError.message : String(firestoreError),
-              stack: firestoreError instanceof Error ? firestoreError.stack : undefined
+    if (
+      event.type === "invoice.paid" ||
+      event.type === "invoice.payment_succeeded"
+    ) {
+      const invoice = event.data.object;
+      const legacy = invoice as typeof invoice & { subscription?: string };
+      const subId =
+        invoice.parent?.subscription_details?.subscription ??
+        legacy.subscription;
+      if (invoice.id && invoice.amount_paid > 0 && typeof subId === "string") {
+        const sub = await stripe.subscriptions.retrieve(subId);
+        if (sub.metadata.userId)
+          await adminDb
+            .collection("billingInvoices")
+            .doc(invoice.id)
+            .set({
+              userId: sub.metadata.userId,
+              visitor: sub.metadata.visitor || null,
+              subscriptionId: subId,
+              amountPaid: invoice.amount_paid,
+              currency: invoice.currency,
+              paidAt: new Date(
+                (invoice.status_transitions.paid_at ?? event.created) * 1000,
+              ),
+              live: event.livemode,
             });
-            throw firestoreError; // Re-throw to be caught by outer catch block
-          }
-        }
-        break;
       }
-      case 'customer.subscription.created':
-      case 'customer.subscription.updated': {
-        const subscription = event.data.object as StripeSubscriptionWithPeriod;
-        if (subscription.metadata?.userId) {
-          const userId = subscription.metadata.userId;
-          
-          // Get promotion code from subscription if available
-          let promotionCode = null;
-          if (subscription.discounts && subscription.discounts.length > 0) {
-            const discount = subscription.discounts[0];
-            if (typeof discount === 'object' && discount.coupon) {
-              promotionCode = discount.coupon.id;
-            }
-          }
-          
-          try {
-            const subscriptionRef = adminDb.collection('userSubscriptions').doc(userId);
-            await subscriptionRef.set({
-              stripeSubscriptionId: subscription.id,
-              status: subscription.status,
-              currentPeriodStart: subscription.current_period_start ? new Date(subscription.current_period_start * 1000) : null,
-              currentPeriodEnd: subscription.current_period_end ? new Date(subscription.current_period_end * 1000) : null,
-              trialStart: subscription.trial_start ? new Date(subscription.trial_start * 1000) : null,
-              trialEnd: subscription.trial_end ? new Date(subscription.trial_end * 1000) : null,
-              planType: subscription.items.data[0]?.price.recurring?.interval as 'monthly' | 'yearly',
-              couponCode: promotionCode,
-              updatedAt: new Date(),
-            }, { merge: true });
-            console.log('[webhook] subscription upserted', { requestId, userId, status: subscription.status, promotionCode });
-          } catch (firestoreError) {
-            console.error('[webhook] Firestore write failed for subscription', { 
-              requestId, 
-              userId, 
-              error: firestoreError instanceof Error ? firestoreError.message : String(firestoreError),
-              stack: firestoreError instanceof Error ? firestoreError.stack : undefined
-            });
-            throw firestoreError; // Re-throw to be caught by outer catch block
-          }
-        }
-        break;
-      }
-      case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription;
-        if (subscription.metadata?.userId) {
-          const userId = subscription.metadata.userId;
-          const subscriptionRef = adminDb.collection('userSubscriptions').doc(userId);
-          await subscriptionRef.set({
-            status: 'canceled',
-            updatedAt: new Date(),
-          }, { merge: true });
-          console.log('[webhook] subscription canceled', { requestId, userId });
-        }
-        break;
-      }
-      default:
-        console.log('[webhook] unhandled event type', { requestId, type: event.type });
     }
-  } catch (error) {
-    console.error('[webhook] processing error', {
-      requestId,
-      message: (error as Error)?.message,
-    });
-    return NextResponse.json({ error: 'Webhook processing failed', requestId }, { status: 500 });
+    let id: string | undefined;
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
+      const s = event.data.object.subscription;
+      if (typeof s === "string") id = s;
+    }
+    if (
+      event.type === "customer.subscription.created" ||
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted"
+    )
+      id = event.data.object.id;
+    if (id) {
+      const sub = await stripe.subscriptions.retrieve(id);
+      const uid = sub.metadata.userId;
+      if (uid) {
+        const item = sub.items.data[0];
+        const legacy = sub as typeof sub & {
+          current_period_end?: number;
+          current_period_start?: number;
+        };
+        const date = (sec?: number | null) =>
+          sec ? new Date(sec * 1000) : null;
+        const ref = adminDb.collection("userSubscriptions").doc(uid);
+        await adminDb.runTransaction(async (tx) => {
+          const prev = await tx.get(ref);
+          if (
+            prev.get("stripeSubscriptionId") !== id &&
+            prev.get("subscriptionCreated") > sub.created
+          )
+            return;
+          if (
+            prev.get("stripeSubscriptionId") &&
+            prev.get("stripeSubscriptionId") !== id &&
+            sub.status === "canceled"
+          )
+            return;
+          tx.set(
+            ref,
+            {
+              userId: uid,
+              stripeCustomerId:
+                typeof sub.customer === "string"
+                  ? sub.customer
+                  : sub.customer.id,
+              stripeSubscriptionId: id,
+              subscriptionCreated: sub.created,
+              status: sub.status,
+              planType:
+                item?.price.recurring?.interval === "year"
+                  ? "yearly"
+                  : "monthly",
+              currentPeriodStart: date(
+                item?.current_period_start ?? legacy.current_period_start,
+              ),
+              currentPeriodEnd: date(
+                item?.current_period_end ?? legacy.current_period_end,
+              ),
+              trialStart: date(sub.trial_start),
+              trialEnd: date(sub.trial_end),
+              cancelAtPeriodEnd: sub.cancel_at_period_end,
+              updatedAt: new Date(),
+            },
+            { merge: true },
+          );
+        });
+      }
+    }
+    return NextResponse.json({ received: true });
+  } catch {
+    return new Response("Please retry delivery", { status: 500 });
   }
-
-  return NextResponse.json({ received: true, requestId });
-} 
+}

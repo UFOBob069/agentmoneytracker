@@ -1,45 +1,50 @@
-import React from 'react';
-import { useSubscription } from '../hooks/useSubscription';
-import { useRouter } from 'next/navigation';
-
-interface SubscriptionGuardProps {
-  children: React.ReactNode;
-  fallback?: React.ReactNode;
+"use client";
+import { createContext, useContext, useEffect } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { useSubscription } from "../hooks/useSubscription";
+import type { User } from "firebase/auth";
+const WorkspaceUser = createContext<User | null>(null);
+export function useWorkspaceUser() {
+  const user = useContext(WorkspaceUser);
+  if (!user) throw Error("Workspace account is required.");
+  return user;
 }
-
-export default function SubscriptionGuard({ children, fallback }: SubscriptionGuardProps) {
-  const { subscription, loading } = useSubscription();
-  const router = useRouter();
-
-  // Show loading while checking subscription
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <div className="text-gray-600 text-lg font-medium">Checking your subscription...</div>
-        </div>
-      </div>
-    );
-  }
-
-  // Check if user has active subscription
-  const hasActiveSubscription = subscription && (
-    subscription.status === 'active' || 
-    subscription.status === 'trialing'
-  );
-
-  // If no active subscription, show fallback or redirect
-  if (!hasActiveSubscription) {
-    if (fallback) {
-      return <>{fallback}</>;
+export default function SubscriptionGuard({
+  children,
+  accountOnly = false,
+}: {
+  children: React.ReactNode;
+  accountOnly?: boolean;
+}) {
+  const { user, active, loading, error } = useSubscription();
+  const router = useRouter(),
+    path = usePathname();
+  const allowed = !!user && (accountOnly || active);
+  useEffect(() => {
+    if (!loading && !error && !allowed) {
+      const link = user ? "/subscription-required" : "/signin";
+      router.replace(
+        link +
+          "?next=" +
+          encodeURIComponent(path + location.search + location.hash),
+      );
     }
-    
-    // Default fallback - redirect to subscription required page
-    router.replace('/subscription-required');
-    return null;
-  }
-
-  // User has active subscription, show the protected content
-  return <>{children}</>;
-} 
+  }, [user, allowed, loading, error, router, path]);
+  if (error && !allowed)
+    return (
+      <main className="tool-panel" role="alert">
+        {error}
+      </main>
+    );
+  if (!allowed || !user)
+    return (
+      <main className="tool-panel" role="status">
+        Checking account access…
+      </main>
+    );
+  return (
+    <WorkspaceUser.Provider key={user.uid} value={user}>
+      {children}
+    </WorkspaceUser.Provider>
+  );
+}

@@ -1,18 +1,23 @@
 "use client";
+import { Banknote, Building2, ChartColumn, ClipboardList, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { db, auth } from "../../firebase";
-import { collection, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, getDocs } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
-import { useSubscription } from "../../hooks/useSubscription";
+import { db } from "../../firebase";
+import { collection, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc } from "firebase/firestore";
+import { useWorkspaceUser } from "../../components/SubscriptionGuard";
+import CashPlan,{type PlanData} from "../../components/CashPlan";
+import Link from "next/link";
 
 interface UserProfile {
+  cashPlan?: PlanData;
+  emergencyFund?: number;
   userId: string;
   startOfCommissionYear: Timestamp;
   commissionPercent: number | string; // Agent's commission percentage on total deal
   companySplitPercent: number | string; // Company's percentage
   companySplitCap: number | string; // Company split cap
   royaltyPercent: number | string; // Royalty percentage
+  companyUncapped?: boolean;
   royaltyCap: number | string; // Royalty cap
 }
 
@@ -55,6 +60,7 @@ interface CommissionSchedule {
   companySplitPercent: number | string;
   companySplitCap: number | string;
   royaltyPercent: number | string;
+  companyUncapped?: boolean;
   royaltyCap: number | string;
   estimatedTaxPercent: number | string;
   fixedCommissionAmount?: number | string;
@@ -67,7 +73,7 @@ function calculateYtdRoyaltyUsage(deals: Deal[], startDate: Date, endDate: Date)
     .filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -87,7 +93,7 @@ function calculateYtdCompanySplitUsage(deals: Deal[], startDate: Date, endDate: 
     .filter(deal => {
       let dealDate: Date | null = null;
       if (deal.closeDate) {
-        dealDate = new Date(deal.closeDate);
+        dealDate = new Date(deal.closeDate+"T00:00:00");
         if (isNaN(dealDate.getTime())) dealDate = null;
       }
       if (!dealDate && deal.createdAt) {
@@ -136,7 +142,7 @@ function calculateMonthlyNetIncome(deals: Deal[], expenses: Expense[], months: n
   
   // Add expense dates
   expenses.forEach(expense => {
-    if (expense.date && expense.category !== 'Mileage') {
+    if (expense.date) {
       const expenseDate = parseDateSafely(expense.date);
       if (expenseDate) {
         allDates.push(expenseDate);
@@ -178,7 +184,7 @@ function calculateMonthlyNetIncome(deals: Deal[], expenses: Expense[], months: n
   
   // Subtract expenses (only regular expenses, not mileage)
   expenses.forEach(expense => {
-    if (expense.date && expense.category !== 'Mileage') {
+    if (expense.date) {
       const expenseDate = parseDateSafely(expense.date);
       if (expenseDate) {
         const monthKey = expenseDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -224,112 +230,71 @@ function safeNumber(val: number | string | undefined): number {
 export default function DashboardPage() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [user, setUser] = useState<unknown>(null);
+  const user = useWorkspaceUser();
+  const [readFailed, setReadFailed] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [authLoading, setAuthLoading] = useState(true);
-  const router = useRouter();
-  const { subscription, loading: subLoading } = useSubscription();
+  const [profileReady,setProfileReady]=useState(false);
   const [commissionSchedules, setCommissionSchedules] = useState<CommissionSchedule[]>([]);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
   const [selectedSchedule, setSelectedSchedule] = useState<CommissionSchedule | null>(null);
 
-  // Auth guard
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user: unknown) => {
-      setUser(user);
-      setAuthLoading(false);
-      if (!user) router.replace("/signin");
-    });
-    return () => unsub();
-  }, [router]);
 
   // Load user profile and check if new user
   useEffect(() => {
-    if (!user) return;
-    const userId = (user as { uid: string }).uid;
+    const userId = user.uid;
     const profileRef = doc(db, "userProfiles", userId);
     const unsub = onSnapshot(profileRef, (doc) => {
+      setProfileReady(true);
       if (doc.exists()) {
         const data = doc.data() as UserProfile;
         setUserProfile(data);
         
         // Check if this is a new user (no deals, expenses, or mileage entries)
-        checkIfNewUser(userId);
-      }
-    });
-    return () => unsub();
-  }, [user, router]);
 
-  // Check if user is new and redirect to welcome page
-  const checkIfNewUser = async (userId: string) => {
-    try {
-      // Check for deals
-      const dealsQuery = query(collection(db, "deals"), where("userId", "==", userId));
-      const dealsSnapshot = await getDocs(dealsQuery);
-      
-      // Check for expenses
-      const expensesQuery = query(collection(db, "expenses"), where("userId", "==", userId));
-      const expensesSnapshot = await getDocs(expensesQuery);
-      
-      // Check for mileage
-      const mileageQuery = query(collection(db, "mileage"), where("userId", "==", userId));
-      const mileageSnapshot = await getDocs(mileageQuery);
-      
-      // If user has no data and hasn't seen welcome page, redirect
-      if (dealsSnapshot.empty && expensesSnapshot.empty && mileageSnapshot.empty) {
-        const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
-        if (!hasSeenWelcome) {
-          router.push('/welcome');
-        }
       }
-    } catch (error) {
-      console.error('Error checking if new user:', error);
-    }
-  };
+    }, () => setReadFailed(true));
+    return () => unsub();
+  }, [user]);
 
   // Fetch deals for current user
   useEffect(() => {
-    if (!user) return;
     setLoading(true);
-    const q = query(collection(db, "deals"), where("userId", "==", (user as { uid: string }).uid), orderBy("closeDate", "desc"));
+    const q = query(collection(db, "deals"), where("userId", "==", user.uid), orderBy("closeDate", "desc"));
     const unsub = onSnapshot(q, (snapshot: QuerySnapshot<DocumentData>) => {
       setDeals(snapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({ 
         id: doc.id, 
         ...(doc.data() as Record<string, unknown>) 
       })));
       setLoading(false);
-    });
+    }, () => setReadFailed(true));
     return () => unsub();
   }, [user]);
 
   // Fetch expenses for current user
   useEffect(() => {
-    if (!user) return;
-    const q = query(collection(db, "expenses"), where("userId", "==", (user as { uid: string }).uid), orderBy("date", "desc"));
+    const q = query(collection(db, "expenses"), where("userId", "==", user.uid), orderBy("date", "desc"));
     const unsub = onSnapshot(q, (snapshot: QuerySnapshot<DocumentData>) => {
       setExpenses(snapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({ 
         id: doc.id, 
         ...(doc.data() as Record<string, unknown>) 
       })));
-    });
+    }, () => setReadFailed(true));
     return () => unsub();
   }, [user]);
 
   // Fetch commission schedules for the user
   useEffect(() => {
-    if (!user) return;
-    const userId = (user as { uid: string }).uid;
+    const userId = user.uid;
     const q = query(collection(db, "commissionSchedules"), where("userId", "==", userId));
-    getDocs(q).then(snapshot => {
+    return onSnapshot(q, snapshot => {
       const schedules = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CommissionSchedule[];
+      schedules.sort((a,b)=>a.yearStart.seconds-b.yearStart.seconds);
       setCommissionSchedules(schedules);
       // Default to the most recent schedule
-      if (schedules.length > 0 && !selectedScheduleId) {
-        setSelectedScheduleId(schedules[schedules.length - 1].id);
-      }
-    });
-  }, [user, selectedScheduleId]);
+      setSelectedScheduleId(current => schedules.find(s => s.id === current)?.id ?? schedules.at(-1)?.id ?? null);
+    }, () => setReadFailed(true));
+  }, [user]);
 
   // Set selected schedule object
   useEffect(() => {
@@ -354,7 +319,7 @@ export default function DashboardPage() {
 
   // Filter deals for selected schedule
   const filteredDeals = selectedSchedule ? deals.filter(deal => {
-    const dealDate = deal.closeDate ? new Date(deal.closeDate) : (deal.createdAt && typeof (deal.createdAt as Timestamp).toDate === 'function' ? (deal.createdAt as Timestamp).toDate() : null);
+    const dealDate = deal.closeDate ? new Date(deal.closeDate+"T00:00:00") : (deal.createdAt && typeof (deal.createdAt as Timestamp).toDate === 'function' ? (deal.createdAt as Timestamp).toDate() : null);
     if (!dealDate) return false;
     const idx = commissionSchedules.findIndex(s => s.id === selectedScheduleId);
     const nextSchedule = commissionSchedules[idx + 1];
@@ -369,8 +334,8 @@ export default function DashboardPage() {
   const ytdCompanySplitUsage = selectedSchedule && scheduleRange?.start && scheduleRange?.end ? calculateYtdCompanySplitUsage(filteredDeals, scheduleRange.start, scheduleRange.end) : 0;
   const remainingRoyaltyCap = selectedSchedule ? safeNumber(selectedSchedule.royaltyCap) - ytdRoyaltyUsage : 0;
   const remainingCompanyCap = selectedSchedule ? safeNumber(selectedSchedule.companySplitCap) - ytdCompanySplitUsage : 0;
-  const royaltyCapPercentage = selectedSchedule ? (ytdRoyaltyUsage / safeNumber(selectedSchedule.royaltyCap)) * 100 : 0;
-  const companyCapPercentage = selectedSchedule ? (ytdCompanySplitUsage / safeNumber(selectedSchedule.companySplitCap)) * 100 : 0;
+  const royaltyCapPercentage = selectedSchedule && Number(selectedSchedule.royaltyCap)>0 ? (ytdRoyaltyUsage / safeNumber(selectedSchedule.royaltyCap)) * 100 : 0;
+  const companyCapPercentage = selectedSchedule && Number(selectedSchedule.companySplitCap)>0 ? (ytdCompanySplitUsage / safeNumber(selectedSchedule.companySplitCap)) * 100 : 0;
 
   // Calculate monthly net income for chart
   const monthlyNetIncome = calculateMonthlyNetIncome(deals, expenses, 12);
@@ -381,62 +346,6 @@ export default function DashboardPage() {
     ? Math.max(...monthlyNetIncome.map(month => month.netIncome)) 
     : 0;
 
-  // Check if settings are incomplete
-  const isSettingsIncomplete = !userProfile || 
-    !safeNumber(userProfile.companySplitPercent) || 
-    !safeNumber(userProfile.companySplitCap) || 
-    !safeNumber(userProfile.royaltyPercent) || 
-    !safeNumber(userProfile.royaltyCap) ||
-    !userProfile.startOfCommissionYear;
-
-  // Calculate next anniversary of commission year
-  let commissionYearReminder = null;
-  if (userProfile && userProfile.startOfCommissionYear) {
-    const startDate = userProfile.startOfCommissionYear.toDate();
-    const now = new Date();
-    // Calculate next anniversary (if today is after the anniversary, it's time to update)
-    const nextAnniversary = new Date(startDate);
-    while (nextAnniversary <= now) {
-      nextAnniversary.setFullYear(nextAnniversary.getFullYear() + 1);
-    }
-    // If today is after the anniversary (i.e., more than a year since start), show reminder
-    const lastAnniversary = new Date(nextAnniversary);
-    lastAnniversary.setFullYear(lastAnniversary.getFullYear() - 1);
-    if (now > nextAnniversary || (now >= lastAnniversary && now < nextAnniversary && now.getFullYear() > lastAnniversary.getFullYear())) {
-      commissionYearReminder = (
-        <div className="bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-2xl p-6 mb-8">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center flex-shrink-0">
-              <span className="text-2xl">⏰</span>
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-bold text-yellow-800 mb-2">Update Your Commission Year</h3>
-              <p className="text-yellow-700 mb-4">
-                It&apos;s been over a year since your last commission year start date (<b>{startDate.toLocaleDateString()}</b>).<br />
-                Please update your Commission Year in <b>Settings</b> to ensure accurate cap tracking.
-              </p>
-              <button
-                onClick={() => router.push('/settings')}
-                className="bg-gradient-to-r from-yellow-600 to-orange-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-              >
-                Update Commission Year
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-  }
-
-  if (subLoading || authLoading) {
-    return <div className="p-8 text-center text-gray-500">Loading...</div>;
-  }
-  if (!subscription || (subscription.status !== 'active' && subscription.status !== 'trialing')) {
-    // Redirect to enhanced subscription-required page
-    router.replace('/subscription-required');
-    return null;
-  }
-
   // Calculate totals
   const totalDealAmount = deals.reduce((sum, deal) => sum + (deal.totalDealAmount || 0), 0);
   const totalAgentCommission = deals.reduce((sum, deal) => sum + (deal.agentCommission || 0), 0);
@@ -444,103 +353,36 @@ export default function DashboardPage() {
   const totalExpenses = expenses.reduce((sum, expense) => sum + (expense.amount || 0), 0);
   
   // Only do conditional rendering after all hooks
-  if (authLoading || loading) {
+  if (readFailed) return <WorkspaceReadError />;
+  if (loading) {
     return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+      <main className="workspace min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <div className="text-gray-600 text-lg font-medium">Loading your dashboard...</div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-forest mx-auto mb-4"></div>
+          <div className="text-muted text-lg font-medium">Loading your dashboard...</div>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Header Section */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-4xl font-bold text-gray-900 mb-2">Financial Dashboard</h1>
-              <p className="text-gray-600 text-lg">Track your real estate income and expenses</p>
-            </div>
-            <div className="flex items-center gap-3">
-        <button
-          onClick={() => router.push('/deals')}
-                className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-        >
-                📋 Deals
-        </button>
-        <button
-          onClick={() => router.push('/expenses')}
-                className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-        >
-                💰 Expenses
-        </button>
-        <button
-                onClick={() => router.push('/settings')}
-                className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-        >
-                ⚙️ Settings
-        </button>
-      </div>
-          </div>
-        </div>
+    <main className="workspace min-h-screen">
+      <div className="workspace-inner">
 
-        {/* Settings Completion Notification */}
-        {isSettingsIncomplete && (
-          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 mb-8">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                <span className="text-2xl">⚠️</span>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-lg font-bold text-amber-800 mb-2">Complete Your Settings</h3>
-                <p className="text-amber-700 mb-4">
-                  To get the most out of your dashboard and ensure accurate commission calculations, 
-                  please complete your profile settings including caps and tax rates.
-                </p>
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {!safeNumber(userProfile?.companySplitPercent) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Company Split %</span>
-                  )}
-                  {!safeNumber(userProfile?.companySplitCap) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Company Cap</span>
-                  )}
-                  {!safeNumber(userProfile?.royaltyPercent) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Royalty %</span>
-                  )}
-                  {!safeNumber(userProfile?.royaltyCap) && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Royalty Cap</span>
-                  )}
-                  {!userProfile?.startOfCommissionYear && (
-                    <span className="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-medium">Commission Year</span>
-                  )}
-                </div>
-            <button
-                  onClick={() => router.push('/settings')}
-                  className="bg-gradient-to-r from-amber-600 to-orange-600 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-            >
-                  Complete Settings Now
-            </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <WorkspaceHeading title="Financial dashboard" description="Your closings, spending, and cash forecast in one place." />
 
-        {/* Commission Year Reminder */}
-        {commissionYearReminder}
+
+        {!commissionSchedules.length && <div className="notice mb-6">Calculate your first closing and set your split in one step. <Link className="text-action" href="/deals">Estimate a deal →</Link></div>}
 
         {/* Commission Year Selector */}
-        <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
-          <label className="font-semibold text-gray-700 mr-2">Commission Year:</label>
+        {selectedSchedule && <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
+          <label className="font-semibold text-ink mr-2">Cap tracking period</label>
           <select
             value={selectedScheduleId || ''}
             onChange={e => setSelectedScheduleId(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-xl"
+            className="px-4 py-2 border border-rule rounded-lg"
           >
-            {commissionSchedules.sort((a, b) => (a.yearStart?.seconds || 0) - (b.yearStart?.seconds || 0)).map((sched, idx, arr) => {
+            {[...commissionSchedules].sort((a, b) => (a.yearStart?.seconds || 0) - (b.yearStart?.seconds || 0)).map((sched, idx, arr) => {
               const { start, end } = getScheduleRange(sched, arr[idx + 1]);
               return (
                 <option key={sched.id} value={sched.id}>
@@ -550,180 +392,132 @@ export default function DashboardPage() {
             })}
           </select>
           {selectedSchedule && (
-            <span className="ml-4 text-sm text-gray-500">Split: {selectedSchedule.companySplitPercent}%, Cap: ${selectedSchedule.companySplitCap}, Royalty: {selectedSchedule.royaltyPercent}% / ${selectedSchedule.royaltyCap}, Tax: {selectedSchedule.estimatedTaxPercent}%</span>
+            <span className="ml-4 text-sm text-muted">Split: {selectedSchedule.companySplitPercent}% · {selectedSchedule.companyUncapped ? 'Uncapped' : 'Cap $'+selectedSchedule.companySplitCap}, Royalty: {selectedSchedule.royaltyPercent}% / ${selectedSchedule.royaltyCap}, Tax: {selectedSchedule.estimatedTaxPercent}%</span>
           )}
-        </div>
+        </div>}
+        <dl className="workspace-metrics">
+          <Metric icon={Banknote} label="Closed sales volume" detail="All time">${totalDealAmount.toLocaleString()}</Metric>
+          <Metric icon={TrendingUp} label="Agent commission" detail="Gross commission · all time">${totalAgentCommission.toLocaleString()}</Metric>
+          <Metric icon={Wallet} label="Take-home" detail="After estimated tax reserve · all time">${totalNetIncome.toLocaleString()}</Metric>
+          <Metric icon={Receipt} label="Cash expenses" detail="Cash spent · all time">${totalExpenses.toLocaleString()}</Metric>
+        </dl>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">💰</span>
-              </div>
-              <span className="text-green-600 text-sm font-medium">Total Deals</span>
-            </div>
-            <div className="text-3xl font-bold text-gray-900 mb-1">${totalDealAmount.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Total deal volume</p>
-          </div>
-          
-          <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">📈</span>
-              </div>
-              <span className="text-blue-600 text-sm font-medium">Agent Commission</span>
-            </div>
-            <div className="text-3xl font-bold text-gray-900 mb-1">${totalAgentCommission.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Your commission total</p>
-          </div>
-          
-          <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">👑</span>
-              </div>
-              <span className="text-purple-600 text-sm font-medium">Take-Home</span>
-            </div>
-            <div className="text-3xl font-bold text-gray-900 mb-1">${totalNetIncome.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Net after taxes</p>
-          </div>
-          
-          <div className="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">💸</span>
-              </div>
-              <span className="text-red-600 text-sm font-medium">Expenses</span>
-            </div>
-            <div className="text-3xl font-bold text-gray-900 mb-1">${totalExpenses.toLocaleString()}</div>
-            <p className="text-gray-500 text-sm">Total expenses</p>
-          </div>
-        </div>
-
+        {profileReady ? <CashPlan key={user.uid} uid={user.uid} saved={userProfile?.cashPlan} goal={Number(userProfile?.emergencyFund)||0}/> : null}
         {/* Cap Tracking Widgets */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           {/* Royalty Cap Widget */}
-          <div className="bg-white rounded-2xl shadow-lg p-6">
+          <div className="workspace-panel p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
-                  <span className="text-xl">👑</span>
-                </div>
+                <span className="section-icon"><Wallet aria-hidden="true" /></span>
                 <div>
-                  <h3 className="text-lg font-bold text-gray-900">Royalty Cap</h3>
-                  <p className="text-gray-500 text-sm">Annual royalty tracking</p>
+                  <h3 className="text-lg font-bold text-ink">Royalty Cap</h3>
+                  <p className="text-muted text-sm">Annual royalty tracking</p>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-2xl font-bold text-gray-900">${ytdRoyaltyUsage.toLocaleString()}</div>
-                <div className="text-sm text-gray-500">of ${safeNumber(selectedSchedule?.royaltyCap).toLocaleString()}</div>
+                <div className="text-2xl font-bold text-ink">${ytdRoyaltyUsage.toLocaleString()}</div>
+                <div className="text-sm text-muted">{safeNumber(selectedSchedule?.royaltyCap) > 0 ? "of $" + safeNumber(selectedSchedule?.royaltyCap).toLocaleString() : "paid this period"}</div>
               </div>
             </div>
             
-            <div className="mb-4">
-              <div className="flex justify-between text-sm text-gray-600 mb-2">
+            {safeNumber(selectedSchedule?.royaltyCap) > 0 && (<div className="mb-4">
+              <div className="flex justify-between text-sm text-muted mb-2">
                 <span>Progress</span>
                 <span>{royaltyCapPercentage.toFixed(1)}%</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-3">
+              <div className="w-full bg-rule rounded-full h-3">
                 <div 
                   className={`h-3 rounded-full transition-all duration-500 ${
-                    royaltyCapPercentage >= 90 ? 'bg-red-500' : 
-                    royaltyCapPercentage >= 75 ? 'bg-orange-500' : 'bg-purple-500'
+                    royaltyCapPercentage >= 90 ? 'bg-danger' :
+                    royaltyCapPercentage >= 75 ? 'bg-ochre' : 'bg-forest'
                   }`}
                   style={{ width: `${Math.min(royaltyCapPercentage, 100)}%` }}
                 ></div>
               </div>
-            </div>
-            
+            </div>)}
             <div className="flex justify-between text-sm">
               <span className={`font-medium ${
-                remainingRoyaltyCap <= 0 ? 'text-red-600' : 
-                remainingRoyaltyCap < safeNumber(selectedSchedule?.royaltyCap) * 0.1 ? 'text-orange-600' : 'text-green-600'
+                !safeNumber(selectedSchedule?.royaltyCap) ? 'text-muted' : remainingRoyaltyCap <= 0 ? 'text-forest' :
+                remainingRoyaltyCap < safeNumber(selectedSchedule?.royaltyCap) * 0.1 ? 'text-ochre' : 'text-forest'
               }`}>
-                {remainingRoyaltyCap <= 0 ? 'Cap reached!' : `$${remainingRoyaltyCap.toLocaleString()} remaining`}
+                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.royaltyCap) ? 'No cap applies' : remainingRoyaltyCap <= 0 ? 'Cap reached!'  : `$${remainingRoyaltyCap.toLocaleString()} remaining`}
               </span>
-              <span className="text-gray-500">
-                {scheduleRange?.start?.toLocaleDateString() || 'Not set'} - {scheduleRange?.end?.toLocaleDateString() || 'Not set'}
+              <span className="text-muted">
+                {scheduleRange?.start && scheduleRange.end && <>{scheduleRange.start.toLocaleDateString()} – {scheduleRange.end.toLocaleDateString()}</>}
               </span>
             </div>
           </div>
 
           {/* Company Split Cap Widget */}
-          <div className="bg-white rounded-2xl shadow-lg p-6">
+          <div className="workspace-panel p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center">
-                  <span className="text-xl">🏢</span>
-              </div>
+                <span className="section-icon"><Building2 aria-hidden="true" /></span>
               <div>
-                  <h3 className="text-lg font-bold text-gray-900">Company Split Cap</h3>
-                  <p className="text-gray-500 text-sm">Annual company split tracking</p>
+                  <h3 className="text-lg font-bold text-ink">Company Split Cap</h3>
+                  <p className="text-muted text-sm">Annual company split tracking</p>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-2xl font-bold text-gray-900">${ytdCompanySplitUsage.toLocaleString()}</div>
-                <div className="text-sm text-gray-500">of ${safeNumber(selectedSchedule?.companySplitCap).toLocaleString()}</div>
+                <div className="text-2xl font-bold text-ink">${ytdCompanySplitUsage.toLocaleString()}</div>
+                <div className="text-sm text-muted">{safeNumber(selectedSchedule?.companySplitCap) > 0 ? "of $" + safeNumber(selectedSchedule?.companySplitCap).toLocaleString() : "paid this period"}</div>
               </div>
             </div>
             
-            <div className="mb-4">
-              <div className="flex justify-between text-sm text-gray-600 mb-2">
+            {safeNumber(selectedSchedule?.companySplitCap) > 0 && (<div className="mb-4">
+              <div className="flex justify-between text-sm text-muted mb-2">
                 <span>Progress</span>
                 <span>{companyCapPercentage.toFixed(1)}%</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-3">
+              <div className="w-full bg-rule rounded-full h-3">
                 <div 
                   className={`h-3 rounded-full transition-all duration-500 ${
-                    companyCapPercentage >= 90 ? 'bg-red-500' : 
-                    companyCapPercentage >= 75 ? 'bg-orange-500' : 'bg-orange-500'
+                    companyCapPercentage >= 90 ? 'bg-danger' :
+                    companyCapPercentage >= 75 ? 'bg-ochre' : 'bg-forest'
                   }`}
                   style={{ width: `${Math.min(companyCapPercentage, 100)}%` }}
                 ></div>
               </div>
-            </div>
-            
+            </div>)}
             <div className="flex justify-between text-sm">
               <span className={`font-medium ${
-                remainingCompanyCap <= 0 ? 'text-red-600' : 
-                remainingCompanyCap < safeNumber(selectedSchedule?.companySplitCap) * 0.1 ? 'text-orange-600' : 'text-green-600'
+                !safeNumber(selectedSchedule?.companySplitCap) ? 'text-muted' : remainingCompanyCap <= 0 ? 'text-forest' :
+                remainingCompanyCap < safeNumber(selectedSchedule?.companySplitCap) * 0.1 ? 'text-ochre' : 'text-forest'
               }`}>
-                {remainingCompanyCap <= 0 ? 'Cap reached!' : `$${remainingCompanyCap.toLocaleString()} remaining`}
+                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.companySplitCap) ? 'No cap applies' : remainingCompanyCap <= 0 ? 'Cap reached!'  : `$${remainingCompanyCap.toLocaleString()} remaining`}
               </span>
-              <span className="text-gray-500">
-                {scheduleRange?.start?.toLocaleDateString() || 'Not set'} - {scheduleRange?.end?.toLocaleDateString() || 'Not set'}
+              <span className="text-muted">
+                {scheduleRange?.start && scheduleRange.end && <>{scheduleRange.start.toLocaleDateString()} – {scheduleRange.end.toLocaleDateString()}</>}
               </span>
             </div>
           </div>
         </div>
 
         {/* Net Income Chart */}
-        <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
+        <div className="workspace-panel p-8 mb-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
-              <span className="text-xl">📊</span>
-            </div>
+            <span className="section-icon"><ChartColumn aria-hidden="true" /></span>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Net Income Over Time</h2>
-              <p className="text-gray-500 text-sm">Monthly net income (deals - expenses)</p>
+              <h2 className="text-2xl font-bold text-ink">Net Income Over Time</h2>
+              <p className="text-muted text-sm">Monthly net income (deals - expenses)</p>
             </div>
           </div>
           
           {monthlyNetIncome.length > 0 ? (
               <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-                <div className="bg-gradient-to-r from-emerald-50 to-green-50 rounded-xl p-4">
-                  <div className="text-2xl font-bold text-emerald-600">${averageMonthlyNet.toLocaleString()}</div>
-                  <div className="text-sm text-gray-600">Average Monthly Net</div>
+                <div className="bg-mist rounded-lg p-4">
+                  <div className="text-2xl font-bold text-forest">${averageMonthlyNet.toLocaleString()}</div>
+                  <div className="text-sm text-muted">Average Monthly Net</div>
                 </div>
-                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
-                  <div className="text-2xl font-bold text-blue-600">${bestMonth.toLocaleString()}</div>
-                  <div className="text-sm text-gray-600">Best Month</div>
+                <div className="bg-mist rounded-lg p-4">
+                  <div className="text-2xl font-bold text-forest">${bestMonth.toLocaleString()}</div>
+                  <div className="text-sm text-muted">Best Month</div>
                 </div>
-                <div className="bg-gradient-to-r from-purple-50 to-violet-50 rounded-xl p-4">
-                  <div className="text-2xl font-bold text-purple-600">${(totalNetIncome - totalExpenses).toLocaleString()}</div>
-                  <div className="text-sm text-gray-600">Total Net (All Time)</div>
+                <div className="bg-mist rounded-lg p-4">
+                  <div className="text-2xl font-bold text-forest">${(totalNetIncome - totalExpenses).toLocaleString()}</div>
+                  <div className="text-sm text-muted">Total Net (All Time)</div>
                 </div>
               </div>
               
@@ -732,11 +526,11 @@ export default function DashboardPage() {
                   const maxValue = Math.max(...monthlyNetIncome.map(m => Math.abs(m.netIncome || 0)), 1);
                   return (
                     <div key={month.month} className="flex items-center gap-4">
-                      <div className="w-20 text-sm font-medium text-gray-600">{month.month}</div>
-                      <div className="flex-1 bg-gray-200 rounded-full h-4 relative">
+                      <div className="w-20 text-sm font-medium text-muted">{month.month}</div>
+                      <div className="flex-1 bg-rule rounded-full h-4 relative">
                         <div 
                           className={`h-4 rounded-full transition-all duration-500 ${
-                            (month.netIncome || 0) >= 0 ? 'bg-emerald-500' : 'bg-red-500'
+                            (month.netIncome || 0) >= 0 ? 'bg-forest' : 'bg-danger'
                           }`}
                           style={{ 
                             width: `${Math.min(Math.abs(month.netIncome || 0) / maxValue * 100, 100)}%` 
@@ -744,7 +538,7 @@ export default function DashboardPage() {
                         ></div>
                       </div>
                       <div className={`w-24 text-right font-semibold ${
-                        (month.netIncome || 0) >= 0 ? 'text-emerald-600' : 'text-red-600'
+                        (month.netIncome || 0) >= 0 ? 'text-forest' : 'text-danger'
                       }`}>
                         ${(month.netIncome || 0).toLocaleString()}
                       </div>
@@ -754,9 +548,9 @@ export default function DashboardPage() {
               </div>
             </div>
           ) : (
-            <div className="text-center text-gray-400 py-8">
+            <div className="text-center text-muted py-8">
               <div className="flex flex-col items-center gap-2">
-                <span className="text-4xl">📊</span>
+                <span className="text-4xl"><ChartColumn aria-hidden="true" className="line-icon" /></span>
                 <p className="text-lg font-medium">No data yet</p>
                 <p className="text-sm">Add some deals and expenses to see your net income chart</p>
               </div>
@@ -767,28 +561,26 @@ export default function DashboardPage() {
         {/* Recent Activity */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Recent Deals */}
-          <div className="bg-white rounded-2xl shadow-lg p-6">
+          <div className="workspace-panel p-6">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                <span className="text-sm">📋</span>
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Recent Deals</h3>
+              <span className="section-icon"><ClipboardList aria-hidden="true" /></span>
+              <h3 className="text-lg font-bold text-ink">Recent Deals</h3>
             </div>
             <div className="space-y-3">
               {filteredDeals.slice(0, 5).map((deal) => (
-                <div key={deal.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                <div key={deal.id} className="flex items-center justify-between p-3 bg-paper rounded-lg">
                   <div>
-                    <div className="font-medium text-gray-900">{String(deal.address ?? "").split(',')[0]}</div>
-                    <div className="text-sm text-gray-500">{String(deal.closeDate ?? "")}</div>
+                    <div className="font-medium text-ink">{String(deal.address ?? "").split(',')[0]}</div>
+                    <div className="text-sm text-muted">{String(deal.closeDate ?? "")}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-emerald-600">${(deal.netIncome || 0).toLocaleString()}</div>
-                    <div className="text-xs text-gray-500">Net Income</div>
+                    <div className="font-semibold text-forest">${(deal.netIncome || 0).toLocaleString()}</div>
+                    <div className="text-xs text-muted">Net Income</div>
                   </div>
                 </div>
               ))}
               {filteredDeals.length === 0 && (
-                <div className="text-center text-gray-400 py-4">
+                <div className="text-center text-muted py-4">
                   <p className="text-sm">No deals yet</p>
                 </div>
               )}
@@ -796,28 +588,26 @@ export default function DashboardPage() {
           </div>
 
           {/* Recent Expenses */}
-          <div className="bg-white rounded-2xl shadow-lg p-6">
+          <div className="workspace-panel p-6">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
-                <span className="text-sm">💸</span>
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Recent Expenses</h3>
+              <span className="section-icon"><Receipt aria-hidden="true" /></span>
+              <h3 className="text-lg font-bold text-ink">Recent Expenses</h3>
             </div>
             <div className="space-y-3">
               {expenses.slice(0, 5).map((expense) => (
-                <div key={expense.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                <div key={expense.id} className="flex items-center justify-between p-3 bg-paper rounded-lg">
                   <div>
-                    <div className="font-medium text-gray-900">{String(expense.description ?? "")}</div>
-                    <div className="text-sm text-gray-500">{String(expense.date ?? "")}</div>
+                    <div className="font-medium text-ink">{String(expense.notes || expense.description || expense.category || "Expense")}</div>
+                    <div className="text-sm text-muted">{String(expense.date ?? "")}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-red-600">-${(expense.amount || 0).toLocaleString()}</div>
-                    <div className="text-xs text-gray-500">{String(expense.category ?? "")}</div>
+                    <div className="font-semibold text-danger">-${(expense.amount || 0).toLocaleString()}</div>
+                    <div className="text-xs text-muted">{String(expense.category ?? "")}</div>
                   </div>
                 </div>
               ))}
               {expenses.length === 0 && (
-                <div className="text-center text-gray-400 py-4">
+                <div className="text-center text-muted py-4">
                   <p className="text-sm">No expenses yet</p>
                 </div>
               )}
@@ -825,6 +615,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      <div className="wrapper foot"><a href="mailto:support@agentmoneytracker.com?subject=Agent%20Money%20Tracker%20feedback">What did you come here to do today? Share feedback ↗</a></div>
     </main>
   );
-} 
+}
