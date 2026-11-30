@@ -701,3 +701,66 @@ a {
 .quote-grid blockquote{margin:0;font:400 clamp(1.18rem,2vw,1.55rem)/1.42 Georgia,serif;color:#1c3c2e}
 .quote-grid figcaption{margin-top:auto;line-height:1.45}.quote-grid figcaption span{display:block;color:#4b6052;font-size:.875rem}
 @media(max-width:720px){.quote-grid{grid-template-columns:1fr}.quote-grid figure{gap:.65rem}}
+
+/* Public homepage navigation */
+.home-header {position: sticky; top: 0; z-index: 30}
+.home-header .nav-inner {min-height: 58px}
+.home-header .nav-links.expanded {z-index: 2}
+.home-sections {border-top: 1px solid var(--line); background: #f1f3eb}
+.section-nav-inner,.section-links {display: flex; align-items: center}
+.section-nav-inner {gap: clamp(20px,4vw,56px); min-height: 42px}
+.section-nav-label {font-size: .69rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; color: #516254}
+.section-links {align-self: stretch; gap: clamp(14px,2.5vw,38px)}
+.section-links a {display: inline-flex; align-items: center; border-bottom: 3px solid transparent; padding-top: 3px; font-size: .85rem; color: #495b50}
+.section-links a:hover {color:var(--green)}
+.section-links a[aria-current] {color: var(--green); border-color: var(--green)}
+.section-links a[aria-current] {font-weight: 750}
+.section-picker {display: none}
+html:has(.home-header) {scroll-padding-top: 113px}
+.floating-trial {position: fixed; right: max(20px,env(safe-area-inset-right)); bottom: max(18px,env(safe-area-inset-bottom)); display: inline-flex; align-items:center; gap:.65rem; min-height:48px; padding:.65rem 1.1rem; background:#153f31; color:#fff; border:1px solid #e5f4ad; border-radius:999px; box-shadow:0 4px 18px #122e2938; font-size:.9rem; font-weight:700}
+.floating-trial svg {color:#e5f4ad}
+.floating-trial:hover {background:#092d23}
+.brand-app:has(.home-header) .foot {padding-bottom:85px}
+.feature-band {background:#faf9f0; border-block:1px solid var(--line)}
+.review-stars {color:#98600d; font-size:1.12rem; letter-spacing:.12em; line-height:1; width:fit-content}
+
+/* Billing comparison */
+.home-pricing {background:#193e32; color:#fff; padding-block:clamp(2.8rem,6vw,5rem)}
+.home-pricing .wrapper {max-width:1010px}
+.pricing-intro .eyebrow {color:#d9efaa}
+.pricing-intro h2 {font-size:clamp(2.5rem,5vw,4rem); margin:.4rem 0 .7rem}
+.pricing-intro > p:last-child {color:#d6e5d8; line-height:1.55; max-width:65ch}
+.billing-options {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:1.6rem 0 1.2rem}
+.billing-card {display:flex; flex-direction:column; color:var(--ink); border:2px solid transparent; border-radius:14px; background:#fbfaf5; padding:clamp(1.15rem,3vw,2rem)}
+.billing-card.annual {border-color:#cce395; background:#eff6df}
+.billing-card-head {min-height:2.2rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem}
+.billing-card-head h3 {font-size:1.22rem; font-weight:700}
+.annual-deal {display:inline-flex; background:#164b33; color:#efffc8; border-radius:999px; padding:.4rem .75rem; font-size:.89rem; font-weight:750; line-height:1.3}
+.billing-price {margin:.65rem 0 .95rem; color:#43584b; font-size:.95rem}
+.billing-price strong {color:var(--ink); font:400 clamp(3rem,6vw,4rem)/1.1 "Instrument Serif",Georgia,serif; letter-spacing:-.035em; font-variant-numeric:lining-nums}
+.billing-comparison {border-top:1px solid #cad8c5; padding:1rem 0 1.4rem; margin-bottom:auto; line-height:1.5}
+.billing-comparison p {margin-top:.2rem; font-size:.9rem; color:#48604e}
+.billing-card .action {gap:.65rem}
+.billing-card:not(.annual) .action {background:transparent; border:1px solid var(--green); color:var(--green)}
+.billing-card:not(.annual) .action:hover {background:#eaf0e6}
+.billing-terms {font-size:.9rem; line-height:1.6; color:#d6e5d8; max-width:80ch}
+.billing-terms strong {color:white}
+@media(max-width:760px) {
+  .home-header .nav-inner {min-height:53px}
+  .section-nav-inner {min-height:42px; justify-content:space-between}
+  .section-links {display:none}
+  .section-picker {display:block; position:relative; color:var(--green); font-size:.95rem}
+  .section-picker summary {cursor:pointer; min-height:42px; display:flex; align-items:center; gap:.65rem; font-weight:700; padding:0 .2rem}
+  .section-picker summary::-webkit-details-marker {display:none}
+  .section-picker summary::after {content:""; width:.5rem; height:.5rem; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); margin-top:-.25rem}
+  .section-picker[open] summary::after {transform:rotate(225deg); margin-top:.3rem}
+  .mobile-section-links {display:grid; position:absolute; top:100%; right:0; min-width:11rem; max-height:60dvh; overflow:auto; background:white; border:1px solid var(--line); border-radius:8px; padding:.3rem; box-shadow:0 6px 16px #173f3229}
+  .mobile-section-links a {min-height:44px; display:flex; align-items:center; padding:0 .85rem; border-radius:5px}
+  .mobile-section-links a[aria-current] {background:#eaf0e6;font-weight:700}
+  html:has(.home-header) {scroll-padding-top:107px}
+  .floating-trial {right:max(12px,env(safe-area-inset-right)); bottom:max(10px,env(safe-area-inset-bottom)); min-height:44px; padding:.6rem .9rem}
+  body:has(.editorial input:focus) .floating-trial {display:none}
+}
+@media(max-width:620px) {
+  .billing-options {grid-template-columns:1fr}
+}

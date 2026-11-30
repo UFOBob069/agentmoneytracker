@@ -1,4 +1,5 @@
 "use client";
+import HomeNavigation from "../components/HomeNavigation";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,6 +15,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => setOpen(false), [path]);
+  const home = path === "/";
   const links = user
     ? [
         ["Dashboard", "/dashboard"],
@@ -22,14 +24,16 @@ export default function Header({ children }: { children: React.ReactNode }) {
         ["Mileage", "/mileage"],
         ["Settings", "/settings"],
       ]
-    : [
-        ["Calculator", "/commission-calculator"],
-        ["For real estate agents", "/for-agents"],
-        ["Pricing", "/#pricing"],
-      ];
+    : home
+      ? [["For real estate agents", "/for-agents"]]
+      : [
+          ["Calculator", "/commission-calculator"],
+          ["For real estate agents", "/for-agents"],
+          ["Pricing", "/#pricing"],
+        ];
   return (
     <>
-      <header className="brand-header">
+      <header className={home ? "brand-header home-header" : "brand-header"}>
         <div className="nav-inner">
           <Link className="wordmark" href={user ? "/dashboard" : "/"}>
             <span className="brand-mark" aria-hidden="true" />
@@ -45,6 +49,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
             Menu
           </button>
           <nav
+            aria-label="Main navigation"
             id="site-nav"
             className={open ? "nav-links expanded" : "nav-links"}
           >
@@ -80,13 +85,16 @@ export default function Header({ children }: { children: React.ReactNode }) {
             ) : (
               <>
                 <Link href="/signin">Sign in</Link>
-                <Link className="action small" href="/signup">
-                  Start my free trial
-                </Link>
+                {!home && (
+                  <Link className="action small" href="/signup">
+                    Start my free trial
+                  </Link>
+                )}
               </>
             )}
           </nav>
         </div>
+        {home && <HomeNavigation menuOpen={open} />}
       </header>
       {signOutError && (
         <p className="wrapper error" role="alert">
