@@ -1,3 +1,5 @@
+import DashboardDemo from "../components/DashboardDemo";
+import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
 import Link from "next/link";
 import { plans } from "../lib/offer";
@@ -10,22 +12,26 @@ export default function Home() {
     <main className="editorial">
       <section className="hero wrapper">
         <div className="hero-copy">
-          <p className="eyebrow">Commission & expense planning for agents</p>
-          <h1>Know what you’ll keep from your next closing.</h1>
+          <p className="eyebrow">
+            Commission &amp; expense tracking for real estate agents.
+          </p>
+          <h1>Know what you’ll keep from your next real estate closing.</h1>
           <p className="lead">
-            See where your commission goes after your brokerage split, fees, and
-            tax reserve. Plan for the bills between closings.
+            Start with gross commission income (GCI). See what your brokerage
+            split, cap and fees leave for taxes, MLS dues and the bills between
+            closings.
           </p>
           <div className="actions">
-            <Link href="/commission-calculator" className="action">
-              Calculate my take-home ↗
+            <Link href="#calculator" className="action">
+              Calculate my take-home
             </Link>
             <Link href="/signup" className="text-action">
-              Start free trial →
+              Start my free trial
             </Link>
           </div>
-          <p className="fine">
-            30 days free · $4.97/month or $49.99/year after trial
+          <p className="trial-terms">
+            <strong>$0 today · Cancel anytime.</strong> Card required for the
+            30-day trial. Then $4.97/month or $49.99/year.
           </p>
         </div>
         <aside className="statement" aria-label="Example closing statement">
@@ -66,6 +72,23 @@ export default function Home() {
           </div>
         </aside>
       </section>
+      <section className="wrapper showcase">
+        <DashboardDemo />
+      </section>
+      <section id="calculator" className="band">
+        <div className="wrapper calculator-layout">
+          <div>
+            <p className="eyebrow">Free commission calculator</p>
+            <h2>Run your next closing.</h2>
+            <p>
+              Use the rate you negotiated and your brokerage’s share. Adjust the
+              numbers as often as you like. Create an account when you’re ready
+              to save.
+            </p>
+          </div>
+          <ClosingCalculator />
+        </div>
+      </section>
       <section className="band">
         <div className="wrapper">
           <h2>From closing day to the next check.</h2>
@@ -74,7 +97,7 @@ export default function Home() {
               [
                 "Commission splits",
                 "See how much goes to your brokerage, how close you are to your cap, and what comes home.",
-                "Try the calculator",
+                "Calculate my take-home",
                 "/commission-calculator",
               ],
               [
@@ -123,11 +146,16 @@ export default function Home() {
                 <small> / {p.period}</small>
               </strong>
               <p>
-                {id === "yearly" ? "Save $9.65 each year." : "Billed monthly."}
+                {id === "yearly"
+                  ? "Nearly 2 months free compared with monthly billing."
+                  : "Billed monthly."}
               </p>
               <Link className="action" href={"/signup?plan=" + id}>
-                Start 30-day trial →
+                Start my free trial
               </Link>
+              <p className="trial-terms">
+                <strong>$0 today · Cancel anytime.</strong> Card required.
+              </p>
             </article>
           ))}
           <p className="fine">
@@ -136,10 +164,50 @@ export default function Home() {
           </p>
         </div>
       </section>
-      <footer className="wrapper foot">
-        <span>Agent Money Tracker</span>
-        <a href="mailto:support@agentmoneytracker.com">Contact support ↗</a>
-      </footer>
+      <section id="faq" className="wrapper trust">
+        <h2>Before you sign up</h2>
+        <details open>
+          <summary>Will this work with my brokerage?</summary>
+          <p>
+            If you work at eXp Realty, Keller Williams (KW), RE/MAX or an
+            independent brokerage, enter the terms in your own agreement. A
+            split is the brokerage’s share of a commission. A cap limits how
+            much you pay during a period. A royalty is a separate fee that may
+            have its own cap. Office and team agreements vary.
+          </p>
+        </details>
+        <details>
+          <summary>When will I be charged?</summary>
+          <p>
+            Stripe asks for a card at checkout. You pay $0 today. After 30 days,
+            your selected plan renews at $4.97 monthly or $49.99 annually. Open
+            Settings → Billing to cancel before renewal.
+          </p>
+        </details>
+        <details>
+          <summary>Is the tax reserve my estimated tax payment?</summary>
+          <p>
+            The reserve sets aside a percentage you choose. Your actual tax
+            depends on your household income, deductions, withholding and other
+            payments. Review it with your tax preparer.
+          </p>
+        </details>
+        <details>
+          <summary>How is my financial data handled?</summary>
+          <p>
+            Firebase handles account sign-in and stores your records and
+            receipts. Connections use HTTPS. Stripe collects your card details
+            on its hosted checkout.{" "}
+            <Link href="/privacy">Read the privacy notice.</Link>
+          </p>
+        </details>
+        <h2>Who built this?</h2>
+        <p>
+          David Eagan created Agent Money Tracker to help real estate agents
+          plan expenses between commission checks. As of November 2026, 10
+          customers have paid for the product.
+        </p>
+      </section>
     </main>
   );
 }

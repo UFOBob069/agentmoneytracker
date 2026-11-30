@@ -2,6 +2,7 @@
 import { CalendarDays, Check, Lightbulb, SlidersHorizontal, Target, UserRound } from "lucide-react";
 import { WorkspaceHeading, WorkspaceReadError } from "../../components/Workspace";
 import Billing from "../../components/Billing";
+import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { db } from "../../firebase";
 import { collection, addDoc, getDocs, query, where, deleteDoc, doc as firestoreDoc, Timestamp as FirestoreTimestamp, doc, onSnapshot, setDoc } from "firebase/firestore";
@@ -138,6 +139,9 @@ export default function SettingsPage() {
     const unsub = onSnapshot(profileRef, (doc) => {
       if (doc.exists()) {
         const data = { ...doc.data() };
+        delete data.expenseImports;
+        delete data.pipeline;
+        delete data.recurringExpenses;
         delete data.cashPlan; // The dashboard saves its own forecast independently.
         setProfile({
           commissionType: 'percentage', // default fallback
@@ -228,16 +232,6 @@ export default function SettingsPage() {
     });
   };
 
-  const handleNotificationChange = (key: keyof NonNullable<UserProfile['notifications']>) => {
-    setProfile(prev => ({
-      ...prev,
-      notifications: {
-        ...prev.notifications,
-        [key]: !prev.notifications?.[key]
-      }
-    }));
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -271,15 +265,11 @@ export default function SettingsPage() {
         state: profile.state || null,
         currency: profile.currency || "USD",
         timezone: profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
-        notifications: {
-          email: profile.notifications?.email ?? false,
-          push: profile.notifications?.push ?? false,
-          capAlerts: profile.notifications?.capAlerts ?? false,
-        },
         userId,
         updatedAt: Timestamp.now(),
       };
       
+      delete profileToSave.notifications;
       await setDoc(profileRef, profileToSave, {merge:true});
 
       setSaved(true);
@@ -372,6 +362,7 @@ export default function SettingsPage() {
             </div>
           </div>
           <div className="mb-4">
+            {!commissionSchedules.length && <p className="notice mb-4"><Link href="/deals#new-closing">Start the three-step setup</Link> for your first closing. Use advanced settings below for historical contracts or fixed fees.</p>}
             <button
               onClick={() => setShowScheduleForm(!showScheduleForm)}
               className="bg-forest text-white px-6 py-2 rounded-lg font-semibold transition-all duration-300"
@@ -758,59 +749,6 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Notification Settings */}
-            <div className="mt-6">
-              <h3 className="text-lg font-semibold text-ink mb-4">Notification Preferences</h3>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 bg-paper rounded-lg">
-                  <div>
-                    <div className="font-medium text-ink">Cap Alerts</div>
-                    <div className="text-sm text-muted">Get notified when approaching royalty or company caps</div>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={profile.notifications?.capAlerts || false}
-                      onChange={() => handleNotificationChange('capAlerts')}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-rule peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-forest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-rule after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-forest"></div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between p-4 bg-paper rounded-lg">
-                  <div>
-                    <div className="font-medium text-ink">Email Notifications</div>
-                    <div className="text-sm text-muted">Receive updates via email</div>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={profile.notifications?.email || false}
-                      onChange={() => handleNotificationChange('email')}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-rule peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-forest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-rule after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-forest"></div>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between p-4 bg-paper rounded-lg">
-                  <div>
-                    <div className="font-medium text-ink">Push Notifications</div>
-                    <div className="text-sm text-muted">Receive browser push notifications</div>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={profile.notifications?.push || false}
-                      onChange={() => handleNotificationChange('push')}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-rule peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-forest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-rule after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-forest"></div>
-                  </label>
-                </div>
-              </div>
-            </div>
           </div>
 
           <Billing/>

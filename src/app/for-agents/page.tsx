@@ -28,7 +28,7 @@ export default function Agents() {
         enter the amount remaining to see how this check changes.
       </p>
       <Link className="text-action" href="/commission-calculator">
-        Calculate take-home →
+        Calculate my take-home
       </Link>
       <h2 className="mt-8">Between closings</h2>
       <p>
@@ -41,7 +41,7 @@ export default function Agents() {
       </Link>
       <div className="actions">
         <Link className="action" href="/signup">
-          Start 30 days free
+          Start my free trial
         </Link>
       </div>
     </main>

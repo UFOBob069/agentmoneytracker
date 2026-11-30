@@ -682,3 +682,14 @@ a {
     min-width: 0;
   }
 }
+
+.showcase,.trust {padding-block:clamp(2rem,6vw,5rem)}
+.showcase .workspace-panel {padding:clamp(1rem,3vw,2.5rem)}
+.showcase .workspace-metrics {margin:1.25rem 0}
+.calculator-layout {display:grid;grid-template-columns:minmax(0, .8fr) minmax(0,1.2fr);gap:clamp(2rem,7vw,6rem);align-items:start}
+.trust {max-width:55rem}.trust h1,.trust h2,.showcase h2,.calculator-layout h2 {font-family:Georgia,serif;line-height:1.12;margin:.6em 0;font-size:clamp(1.8rem,4vw,3rem)}
+.trust p {line-height:1.65;margin:.5rem 0 1rem}.trust details {border-bottom:1px solid #d4d8ce;padding:1rem 0}.trust summary {cursor:pointer;font-weight:650}.trust a,.notice a{text-decoration:underline}
+.foot {flex-wrap:wrap;gap:1rem}.legal section {margin-block:2rem}.legal h2{font-size:1.4rem}
+@media(max-width:740px){.calculator-layout{grid-template-columns:1fr}}
+.ledger-line{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid #ddd}.workspace-panel summary{cursor:pointer;font-weight:650}.workspace-panel details,.workspace-panel .tool-fields{margin-block:1rem}.workspace-panel h2{font-weight:650;font-size:1.35rem}.showcase .workspace-panel h2{font-family:Georgia,serif;font-size:clamp(1.8rem,4vw,3rem)}
+.trial-terms{margin-top:1rem;line-height:1.5;color:#33483d}.trial-terms strong{display:block;color:#123f32;font-size:1.08rem;margin-bottom:.15rem}

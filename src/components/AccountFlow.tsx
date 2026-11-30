@@ -42,7 +42,7 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
   async function authenticate(google: boolean) {
     setBusy(true);
     setError("");
-    setMessage("");
+    setMessage(google ? "Choose your Google account in the sign-in window." : "");
     try {
       const result = google
         ? await signInWithPopup(auth, new GoogleAuthProvider())
@@ -64,7 +64,7 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
               : "We couldn’t complete sign-in. Check your details and try again.",
       );
     } finally {
-      setBusy(false);
+      setBusy(false);setMessage("");
     }
   }
   async function checkout(account: User) {
@@ -129,9 +129,9 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
             </div>
           </fieldset>
           <p className="notice">
-            <b>$0 due today.</b> Then {offer.price}/{offer.period} after 30
-            days. {plan === "yearly" ? "Save $9.65 a year. " : ""}Payment method
-            required. Cancel before renewal in Settings.
+            <b>$0 today · Cancel anytime.</b> Then {offer.price}/{offer.period} after 30
+            days. {plan === "yearly" ? "Nearly 2 months free with annual billing. " : ""}Payment method
+            required. Cancel before renewal in Settings. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
           </p>
         </>
       )}
@@ -213,7 +213,7 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
                 signup ? signinLink : "/signup?next=" + encodeURIComponent(next)
               }
             >
-              {signup ? "Sign in" : "Start your trial"} →
+              {signup ? "Sign in" : "Start my free trial"} →
             </Link>
           </p>
         </>

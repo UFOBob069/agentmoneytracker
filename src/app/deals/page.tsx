@@ -3,7 +3,8 @@ import { Banknote, Calculator, ClipboardList, Plus, Target, TrendingUp, Wallet }
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState, useRef } from "react";
 import { db } from "../../firebase";
-import { collection, addDoc, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, deleteDoc, updateDoc, getDocs } from "firebase/firestore";
+import Pipeline from "../../components/Pipeline";
+import { collection, runTransaction, deleteField, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, deleteDoc, updateDoc, getDocs } from "firebase/firestore";
 import { useWorkspaceUser } from "../../components/SubscriptionGuard";
 import {percentageClosing} from "../../lib/commission";
 import QuickSplit from "../../components/QuickSplit";
@@ -51,7 +52,7 @@ interface Deal {
 
 async function fetchAddressSuggestions(query: string) {
   if (!query || !MAPBOX_TOKEN) return [];
-  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&autocomplete=true&limit=5`;
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&country=us&autocomplete=true&limit=5`;
   const res = await fetch(url);
   if (!res.ok) return [];
   const data = await res.json();
@@ -349,6 +350,9 @@ function getCommissionScheduleForDate(date: Date, commissionSchedules: Commissio
 }
 
 export default function DealsPage() {
+  const [pendingId,setPendingId]=useState("");
+  const [termsReady,setTermsReady]=useState(false);
+  const [saving,setSaving]=useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const user = useWorkspaceUser();
@@ -413,6 +417,7 @@ export default function DealsPage() {
     const q = query(collection(db, "commissionSchedules"), where("userId", "==", userId));
     return onSnapshot(q,snapshot => {
       const schedules = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CommissionSchedule[];
+      setTermsReady(true);
       setCommissionSchedules(schedules);
     }, () => setReadFailed(true));
   }, [user]);
@@ -426,7 +431,7 @@ export default function DealsPage() {
       const closeDate = new Date(form.closeDate+"T00:00:00");
       const commissionSchedule = getCommissionScheduleForDate(closeDate, commissionSchedules);
       
-      if (!commissionSchedule) {
+      if (!commissionSchedule || (commissionSchedule.commissionType !== "fixed" && !form.commissionPercent)) {
         setBreakdown(null);
         return;
       }
@@ -484,6 +489,8 @@ export default function DealsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(saving)return;
+    setSaving(true);
     setError("");
     try {
       if (!user || !form.closeDate) throw new Error("You must be signed in and select a close date.");
@@ -497,7 +504,7 @@ export default function DealsPage() {
       const commissionSchedule = getCommissionScheduleForDate(closeDate, commissionSchedules);
       
       if (!commissionSchedule) {
-        throw new Error("No commission schedule found for the selected close date. Please add a commission schedule in Settings.");
+        throw new Error("No commission schedule found for the selected close date. Complete the split setup for this closing date.");
       }
       
       // Get the schedule range for this commission schedule
@@ -528,7 +535,8 @@ export default function DealsPage() {
         commissionPercent
       );
 
-      const entry = await addDoc(collection(db, "deals"), {
+      const entry = doc(collection(db,"deals"));
+      const record = {
         userId: user.uid,
         address: form.address,
         client: form.client,
@@ -544,7 +552,17 @@ export default function DealsPage() {
         referralFee,
         transactionFee,
         createdAt: Timestamp.now(),
+      };
+      await runTransaction(db,async tx=>{
+        if(pendingId){
+          const profile=doc(db,"userProfiles",user.uid);
+          if(!(await tx.get(profile)).data()?.pipeline?.[pendingId])throw Error("This pending deal was already closed or removed.");
+          tx.update(profile,{["pipeline."+pendingId]:deleteField()});
+        }
+        tx.set(entry,record);
       });
+      setPendingId("");
+      setForm({address:"",client:"",closeDate:localDay(),totalDealAmount:"",commissionPercent:"",referralFee:"",transactionFee:""});
       entrySaved("deal",entry.id);
       sessionStorage.removeItem("closingEstimate");
       // Recalculate all deals for the year after add
@@ -554,7 +572,7 @@ export default function DealsPage() {
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Failed to add deal";
       setError(errorMessage);
-    }
+    } finally {setSaving(false)}
   };
 
   const handleDelete = async (id: string) => {
@@ -643,7 +661,7 @@ export default function DealsPage() {
   }
 
   if (readFailed) return <WorkspaceReadError />;
-  if (loading) {
+  if (loading || !termsReady) {
     return (
       <main className="workspace min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -671,17 +689,20 @@ export default function DealsPage() {
           <Metric icon={Target} label="Caps Remaining" detail="Royalty + Company">{!mostRecentSchedule ? "Set up split" : mostRecentSchedule.companyUncapped && !Number(mostRecentSchedule.royaltyCap) ? "Uncapped" : "$" + round2(remainingRoyaltyCap + remainingCompanyCap).toLocaleString()}</Metric>
         </dl>
 
+        <Pipeline uid={user.uid} onClose={(id,row)=>{setForm({...row,client:"",referralFee:"",transactionFee:""});setPendingId(id);document.getElementById("new-closing")?.scrollIntoView()}}/>
         {/* Add Deal Form */}
         <div className="workspace-panel p-8 mb-8">
           <div className="flex items-center gap-3 mb-6">
             <span className="section-icon"><Plus aria-hidden="true" /></span>
           <div>
               <h2 className="text-2xl font-bold text-ink">Add New Deal</h2>
-              <p className="text-muted text-sm">Enter deal details and see automatic breakdown</p>
+              <p className="text-muted text-sm">Enter your sale price and negotiated commission to see your take-home.</p>
             </div>
           </div>
           
           <form id="new-closing" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6" autoComplete="off">
+            {pendingId && <p className="notice md:col-span-2">Recording a pending closing. <button type="button" onClick={()=>{setPendingId("");setForm({address:"",client:"",closeDate:localDay(),totalDealAmount:"",commissionPercent:"",referralFee:"",transactionFee:""})}}>Cancel</button></p>}
+            {!getCommissionScheduleForDate(new Date(form.closeDate+"T00:00:00"),commissionSchedules) ? <QuickSplit uid={user.uid} day={form.closeDate} initial={estimate}/> : deals.length===0 && <p className="notice md:col-span-2">Step 3 of 3 · Record your first closing below.</p>}
             <div className="relative">
               <label className="block text-sm font-semibold text-ink mb-2">Property Address</label>
               <input 
@@ -704,14 +725,14 @@ export default function DealsPage() {
             </div>
             
             <div>
-              <label className="block text-sm font-semibold text-ink mb-2">Client Name</label>
+              <label className="block text-sm font-semibold text-ink mb-2">Client name (optional)</label>
               <input 
                 type="text" 
                 name="client" 
                 value={form.client} 
                 onChange={handleChange} 
                 className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
-                required 
+
                 placeholder="Enter client name"
               />
             </div>
@@ -729,7 +750,7 @@ export default function DealsPage() {
             </div>
             
             <div>
-              <label className="block text-sm font-semibold text-ink mb-2">Total Deal Amount (house sale price or locator fees)</label>
+              <label className="block text-sm font-semibold text-ink mb-2">Property sale price ($)</label>
               <input 
                 type="number" 
                 name="totalDealAmount" 
@@ -743,16 +764,22 @@ export default function DealsPage() {
               />
             </div>
             
+            {getCommissionScheduleForDate(new Date(form.closeDate+"T00:00:00"),commissionSchedules)?.commissionType !== "fixed" && <div>                  <label className="block text-sm font-semibold text-ink mb-2">Your negotiated commission (%)</label>
+                  <input
+                    type="number"
+                    name="commissionPercent"
+                    value={form.commissionPercent || ""}
+                    onChange={handleChange}
+                    required step="any"
+                    min="0"
+                    max="100"
+                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                    placeholder="Enter commission percentage"
+                  />
+<p className="text-xs text-muted">Enter the rate for your side of this sale, before the brokerage split.</p></div>}
             {form.closeDate && (() => {
-              const closeDate = new Date(form.closeDate+"T00:00:00");
-              const commissionSchedule = getCommissionScheduleForDate(closeDate, commissionSchedules);
-              
-              if (!commissionSchedule) {
-                return (
-                  <QuickSplit uid={user.uid} day={form.closeDate} initial={estimate}/>
-                );
-              }
-              
+              const commissionSchedule=getCommissionScheduleForDate(new Date(form.closeDate+"T00:00:00"),commissionSchedules);
+              if(!commissionSchedule)return null;
               return commissionSchedule.commissionType === 'fixed' ? (
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Fixed Commission</label>
@@ -764,18 +791,6 @@ export default function DealsPage() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-sm font-semibold text-ink mb-2">Your Commission %</label>
-                  <input 
-                    type="number" 
-                    name="commissionPercent" 
-                    value={form.commissionPercent || ""} 
-                    onChange={handleChange} 
-                    step="0.1" 
-                    min="0" 
-                    max="100" 
-                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
-                    placeholder="Enter commission percentage"
-                  />
                   <p className="text-xs text-muted mt-1">Commission schedule: Split {commissionSchedule.companySplitPercent}% / {commissionSchedule.companyUncapped ? 'Uncapped' : 'Cap $'+commissionSchedule.companySplitCap}, Royalty {commissionSchedule.royaltyPercent}% / Cap ${commissionSchedule.royaltyCap}, Tax {commissionSchedule.estimatedTaxPercent}%</p>
                   <p className="text-xs text-forest mt-1">Schedule: {commissionSchedule.yearStart?.toDate ? commissionSchedule.yearStart.toDate().toLocaleDateString() : ''}</p>
                 </div>
@@ -836,7 +851,7 @@ export default function DealsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-sm font-semibold text-forest">Final Take-Home</div>
-                    <div className="text-xs text-forest">After all deductions and taxes</div>
+                    <div className="text-xs text-forest">After fees and your estimated tax reserve</div>
                   </div>
                   <div className="text-2xl font-bold text-forest">${round2(breakdown.netIncome).toLocaleString()}</div>
                 </div>
@@ -850,7 +865,7 @@ export default function DealsPage() {
                   </div>
                 )}
                 <button 
-                  type="submit" form="new-closing"
+                  type="submit" form="new-closing" disabled={saving}
                   className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300 "
                 >
                   Add Deal
@@ -973,7 +988,7 @@ export default function DealsPage() {
                 <input type="date" name="closeDate" value={editForm.closeDate || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-ink mb-2">Total Deal Amount</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Property sale price ($)</label>
                 <input type="number" name="totalDealAmount" value={editForm.totalDealAmount || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>

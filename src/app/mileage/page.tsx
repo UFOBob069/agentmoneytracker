@@ -1,6 +1,7 @@
 "use client";
 import { Banknote, ChartColumn, ClipboardList, Gauge, Plus } from "lucide-react";
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
+import DealPicker from "../../components/DealPicker";
 import React, { useEffect, useState, useRef } from "react";
 import { db } from "../../firebase";
 import { collection, getDoc, addDoc, query, where, onSnapshot, Timestamp, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
@@ -22,6 +23,7 @@ interface MileageEntry {
   miles?: number;
   costPerMile?: number;
   totalCost?: number;
+  dealId?: string;
   deal?: string;
   date?: string;
   notes?: string;
@@ -46,7 +48,7 @@ interface MapboxDirectionsResponse {
 
 async function fetchAddressSuggestions(query: string) {
   if (!query || !MAPBOX_TOKEN) return [];
-  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&autocomplete=true&limit=5`;
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&country=us&autocomplete=true&limit=5`;
   const res = await fetch(url);
   if (!res.ok) return [];
   const data: MapboxResponse = await res.json();
@@ -57,7 +59,7 @@ async function getMiles(begin: string, end: string) {
   if (!begin || !end || !MAPBOX_TOKEN) return null;
   // Geocode both addresses
   const geocode = async (address: string) => {
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(address)}.json?access_token=${MAPBOX_TOKEN}&limit=1`;
+    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(address)}.json?access_token=${MAPBOX_TOKEN}&country=us&limit=1`;
     const res = await fetch(url);
     if (!res.ok) return null;
     const data: MapboxResponse = await res.json();
@@ -107,7 +109,7 @@ export default function MileagePage() {
     roundTrip: false,
     miles: "",
     costPerMile: String(mileageRate(localDay()) ?? ""),
-    deal: "",
+    deal: "", dealId:"",
     date: localDay(),
     notes: "",
   });
@@ -253,7 +255,7 @@ export default function MileagePage() {
         miles: miles,
         costPerMile: costPerMile,
         totalCost: totalCost,
-        deal: form.deal,
+        deal: form.deal, dealId:form.dealId,
         date: form.date,
         notes: form.notes,
         createdAt: Timestamp.now(),
@@ -280,7 +282,7 @@ export default function MileagePage() {
         roundTrip: false, 
         miles: "", 
         costPerMile: String(mileageRate(localDay(new Date(),timeZone)) ?? ""),
-        deal: "", 
+        deal: "", dealId:"",
         date: localDay(new Date(),timeZone),
         notes: "" 
       });
@@ -324,7 +326,7 @@ export default function MileagePage() {
         miles: toNumber(editForm.miles),
         costPerMile: toNumber(editForm.costPerMile),
         totalCost: Math.round(toNumber(editForm.miles)*toNumber(editForm.costPerMile)*100)/100,
-        deal: editForm.deal || "",
+        deal: editForm.deal || "", dealId:editForm.dealId||"",
         date: editForm.date || "",
         notes: editForm.notes || "",
       });
@@ -548,14 +550,7 @@ export default function MileagePage() {
                 
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Tag to Deal (optional)</label>
-                  <input 
-                    type="text" 
-                    name="deal" 
-                    value={form.deal} 
-                    onChange={handleChange} 
-                    placeholder="Deal address or ID" 
-                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
-                  />
+                  <DealPicker uid={user.uid} label={form.deal} id={form.dealId} onSelect={(deal,dealId)=>setForm(f=>({...f,deal,dealId}))}/>
                 </div>
               </div>
 
@@ -733,7 +728,7 @@ export default function MileagePage() {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Deal</label>
-                  <input type="text" name="deal" value={editForm.deal || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                  <DealPicker uid={user.uid} label={editForm.deal||""} id={editForm.dealId} onSelect={(deal,dealId)=>setEditForm(f=>({...f,deal,dealId}))}/>
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Notes</label>

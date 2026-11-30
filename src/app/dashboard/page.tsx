@@ -1,4 +1,6 @@
 "use client";
+import TaxReport from "../../components/TaxReport";
+import IncomeChart, {sampleMonths} from "../../components/IncomeChart";
 import { Banknote, Building2, ChartColumn, ClipboardList, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState } from "react";
@@ -234,6 +236,7 @@ export default function DashboardPage() {
   const [readFailed, setReadFailed] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [expensesReady,setExpensesReady]=useState(false),[termsReady,setTermsReady]=useState(false);
   const [profileReady,setProfileReady]=useState(false);
   const [commissionSchedules, setCommissionSchedules] = useState<CommissionSchedule[]>([]);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
@@ -275,6 +278,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const q = query(collection(db, "expenses"), where("userId", "==", user.uid), orderBy("date", "desc"));
     const unsub = onSnapshot(q, (snapshot: QuerySnapshot<DocumentData>) => {
+      setExpensesReady(true);
       setExpenses(snapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({ 
         id: doc.id, 
         ...(doc.data() as Record<string, unknown>) 
@@ -290,6 +294,7 @@ export default function DashboardPage() {
     return onSnapshot(q, snapshot => {
       const schedules = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CommissionSchedule[];
       schedules.sort((a,b)=>a.yearStart.seconds-b.yearStart.seconds);
+      setTermsReady(true);
       setCommissionSchedules(schedules);
       // Default to the most recent schedule
       setSelectedScheduleId(current => schedules.find(s => s.id === current)?.id ?? schedules.at(-1)?.id ?? null);
@@ -354,7 +359,7 @@ export default function DashboardPage() {
   
   // Only do conditional rendering after all hooks
   if (readFailed) return <WorkspaceReadError />;
-  if (loading) {
+  if (loading || !expensesReady || !termsReady) {
     return (
       <main className="workspace min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -372,7 +377,7 @@ export default function DashboardPage() {
         <WorkspaceHeading title="Financial dashboard" description="Your closings, spending, and cash forecast in one place." />
 
 
-        {!commissionSchedules.length && <div className="notice mb-6">Calculate your first closing and set your split in one step. <Link className="text-action" href="/deals">Estimate a deal →</Link></div>}
+        {!commissionSchedules.length && <div className="notice mb-6">Set up your brokerage split, choose a cap, then record your first closing. <Link className="text-action" href="/deals">Start setup →</Link></div>}
 
         {/* Commission Year Selector */}
         {selectedSchedule && <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
@@ -504,7 +509,7 @@ export default function DashboardPage() {
             </div>
           </div>
           
-          {monthlyNetIncome.length > 0 ? (
+          {filteredDeals.length || expenses.length ? (
               <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="bg-mist rounded-lg p-4">
@@ -521,43 +526,14 @@ export default function DashboardPage() {
                 </div>
               </div>
               
-              <div className="space-y-4">
-                {monthlyNetIncome.map((month) => {
-                  const maxValue = Math.max(...monthlyNetIncome.map(m => Math.abs(m.netIncome || 0)), 1);
-                  return (
-                    <div key={month.month} className="flex items-center gap-4">
-                      <div className="w-20 text-sm font-medium text-muted">{month.month}</div>
-                      <div className="flex-1 bg-rule rounded-full h-4 relative">
-                        <div 
-                          className={`h-4 rounded-full transition-all duration-500 ${
-                            (month.netIncome || 0) >= 0 ? 'bg-forest' : 'bg-danger'
-                          }`}
-                          style={{ 
-                            width: `${Math.min(Math.abs(month.netIncome || 0) / maxValue * 100, 100)}%` 
-                          }}
-                        ></div>
-                      </div>
-                      <div className={`w-24 text-right font-semibold ${
-                        (month.netIncome || 0) >= 0 ? 'text-forest' : 'text-danger'
-                      }`}>
-                        ${(month.netIncome || 0).toLocaleString()}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <IncomeChart monthlyNetIncome={monthlyNetIncome}/>
             </div>
           ) : (
-            <div className="text-center text-muted py-8">
-              <div className="flex flex-col items-center gap-2">
-                <span className="text-4xl"><ChartColumn aria-hidden="true" className="line-icon" /></span>
-                <p className="text-lg font-medium">No data yet</p>
-                <p className="text-sm">Add some deals and expenses to see your net income chart</p>
-              </div>
-            </div>
+            <div><p className="mb-4">Example with sample data. Your first deal or expense replaces this preview.</p><IncomeChart monthlyNetIncome={sampleMonths}/></div>
           )}
         </div>
 
+        <TaxReport uid={user.uid} deals={deals} expenses={expenses} defaultRate={selectedSchedule?.estimatedTaxPercent!=null?Number(selectedSchedule.estimatedTaxPercent):undefined}/>
         {/* Recent Activity */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Recent Deals */}

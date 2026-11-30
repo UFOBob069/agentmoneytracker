@@ -24,7 +24,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
       ]
     : [
         ["Calculator", "/commission-calculator"],
-        ["For agents", "/for-agents"],
+        ["For real estate agents", "/for-agents"],
         ["Pricing", "/#pricing"],
       ];
   return (
@@ -81,7 +81,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
               <>
                 <Link href="/signin">Sign in</Link>
                 <Link className="action small" href="/signup">
-                  Start free trial
+                  Start my free trial
                 </Link>
               </>
             )}
