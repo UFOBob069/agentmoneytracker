@@ -1,0 +1,128 @@
+.section {
+  max-width: 1080px;
+  margin: auto;
+}
+.intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: 1.35rem;
+}
+.section .intro h2 {
+  font-family: Georgia, serif;
+  letter-spacing: -0.045em;
+  font-weight: 400;
+  margin: 0.35rem 0 0;
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+  line-height: 1.04;
+}
+.intro > p {
+  max-width: 31ch;
+  line-height: 1.55;
+  color: #4a5c52;
+  margin: 0;
+}
+.player {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #103e32;
+  isolation: isolate;
+}
+.player video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5/3;
+  object-fit: contain;
+}
+.play {
+  position: absolute;
+  left: 4.8%;
+  bottom: 8%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65em;
+  border-radius: 999px;
+  background: #e2f5a6;
+  color: #103e32;
+  padding: 0.75em 1.1em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.play:hover {
+  background: white;
+}
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid #d4d8ce;
+}
+.chapters button {
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 1rem 0.7rem;
+  border-top: 3px solid transparent;
+  color: #29483a;
+  font-weight: 650;
+}
+.chapters button:hover,
+.chapters button[aria-current] {
+  background: #edf2e7;
+  border-top-color: #1d5b44;
+}
+.chapters span {
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: #55685c;
+}
+.transcript {
+  margin-top: 0.9rem;
+  color: #405749;
+  font-size: 0.91rem;
+}
+.transcript summary {
+  cursor: pointer;
+  width: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.transcript ol {
+  list-style: decimal;
+  margin: 0.75rem 0 0 1.4rem;
+  max-width: 78ch;
+  line-height: 1.6;
+}
+.play:focus-visible,
+.chapters button:focus-visible,
+.transcript summary:focus-visible {
+  outline: 3px solid #ae7d22;
+  outline-offset: -3px;
+}
+@media (max-width: 720px) {
+  .intro {
+    display: block;
+  }
+  .intro > p {
+    margin-top: 0.7rem;
+    max-width: 46ch;
+  }
+  .player {
+    border-radius: 9px;
+  }
+  .chapters button {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.55rem 0.3rem;
+    font-size: 0.85rem;
+  }
+  .play {
+    bottom: 5%;
+    min-height: 38px;
+    font-size: 0.85rem;
+  }
+}

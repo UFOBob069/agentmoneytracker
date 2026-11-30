@@ -12,7 +12,6 @@ export const metadata: Metadata = {
     "Calculate real estate commission after your brokerage split, cap and fees. Track closings, MLS dues, mileage and expenses in one workspace for real estate agents.",
   metadataBase: new URL("https://www.agentmoneytracker.com"),
   openGraph: { siteName: "Agent Money Tracker", type: "website" },
-  icons: { icon: "/favicon.ico" },
 };
 
 export default function RootLayout({
