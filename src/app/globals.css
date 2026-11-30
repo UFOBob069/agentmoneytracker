@@ -672,7 +672,13 @@ a {
   .workspace-inner > .grid {
     gap: 14px;
   }
-  .workspace details > div {
-    max-width: calc(100vw - 32px);
+  .workspace-heading details[open] {
+    flex-basis: 100%;
+  }
+  .workspace-heading details > div {
+    position: static;
+    margin-top: 8px;
+    width: 100%;
+    min-width: 0;
   }
 }
