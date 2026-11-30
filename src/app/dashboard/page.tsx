@@ -509,7 +509,7 @@ export default function DashboardPage() {
             </div>
           </div>
           
-          {filteredDeals.length || expenses.length ? (
+          {deals.length || expenses.length ? (
               <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="bg-mist rounded-lg p-4">
