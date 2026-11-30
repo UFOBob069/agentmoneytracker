@@ -1,13 +1,16 @@
 "use client";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { auth } from "../firebase";
 
-export default function Header() {
+export default function Header({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const path = usePathname();
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => setOpen(false), [path]);
@@ -25,54 +28,78 @@ export default function Header() {
         ["Pricing", "/#pricing"],
       ];
   return (
-    <header className="brand-header">
-      <div className="nav-inner">
-        <Link className="wordmark" href={user ? "/dashboard" : "/"}>
-          <span className="brand-mark" aria-hidden="true" />
-          Agent Money Tracker
-        </Link>
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-expanded={open}
-          aria-controls="site-nav"
-          onClick={() => setOpen(!open)}
-        >
-          Menu
-        </button>
-        <nav
-          id="site-nav"
-          className={open ? "nav-links expanded" : "nav-links"}
-        >
-          {links.map(([name, href]) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => setOpen(false)}
-              aria-current={path === href ? "page" : undefined}
-            >
-              {name}
-            </Link>
-          ))}
-          {user ? (
-            <button
-              onClick={async () => {
-                await signOut(auth);
-                location.assign("/");
-              }}
-            >
-              Sign out
-            </button>
-          ) : (
-            <>
-              <Link href="/signin">Sign in</Link>
-              <Link className="action small" href="/signup">
-                Start free trial
+    <>
+      <header className="brand-header">
+        <div className="nav-inner">
+          <Link className="wordmark" href={user ? "/dashboard" : "/"}>
+            <span className="brand-mark" aria-hidden="true" />
+            Agent Money Tracker
+          </Link>
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-expanded={open}
+            aria-controls="site-nav"
+            onClick={() => setOpen(!open)}
+          >
+            Menu
+          </button>
+          <nav
+            id="site-nav"
+            className={open ? "nav-links expanded" : "nav-links"}
+          >
+            {links.map(([name, href]) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setOpen(false)}
+                aria-current={path === href ? "page" : undefined}
+              >
+                {name}
               </Link>
-            </>
-          )}
-        </nav>
-      </div>
-    </header>
+            ))}
+            {user ? (
+              <button
+                onClick={async () => {
+                  setSignOutError("");
+                  flushSync(() => setSigningOut(true));
+                  try {
+                    await signOut(auth);
+                    window.location.replace("/");
+                  } catch {
+                    setSigningOut(false);
+                    setSignOutError(
+                      "Sign-out did not finish. Please try again.",
+                    );
+                  }
+                }}
+                disabled={signingOut}
+              >
+                Sign out
+              </button>
+            ) : (
+              <>
+                <Link href="/signin">Sign in</Link>
+                <Link className="action small" href="/signup">
+                  Start free trial
+                </Link>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
+      {signOutError && (
+        <p className="wrapper error" role="alert">
+          {signOutError}
+        </p>
+      )}
+      {signingOut ? (
+        <main className="tool-panel" role="status">
+          Signing out…
+        </main>
+      ) : (
+        children
+      )}
+    </>
   );
 }

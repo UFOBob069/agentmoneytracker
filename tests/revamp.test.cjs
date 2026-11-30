@@ -254,3 +254,47 @@ test("visitor cohorts count first payments once and wait for the full trial wind
     { week: "2026-01-05", visitors: 2, firstPaid: 1, rate: 0.5 },
   ]);
 });
+
+test("signed-out deep links retain their destination and billing stays available to expired accounts", () => {
+  let session = { user: null, active: false, loading: true, error: "" };
+  let redirect = null;
+  const locationBeforeTest = global.location;
+  global.location = { search: "?ref=account", hash: "#billing" };
+  try {
+    const { default: Guard } = load("src/components/SubscriptionGuard.tsx", {
+      react: { ...require("react"), useEffect: (callback) => callback() },
+      "next/navigation": {
+        usePathname: () => "/settings",
+        useRouter: () => ({
+          replace: (url) => {
+            redirect = url;
+          },
+        }),
+      },
+      "../hooks/useSubscription": { useSubscription: () => session },
+    });
+    Guard({ children: "settings", accountOnly: true });
+    assert.equal(redirect, null);
+    session.loading = false;
+    Guard({ children: "settings", accountOnly: true });
+    assert.equal(
+      redirect,
+      "/signin?next=%2Fsettings%3Fref%3Daccount%23billing",
+    );
+    redirect = null;
+    session.user = { uid: "fixture" };
+    assert.equal(
+      Guard({ children: "settings", accountOnly: true }).props.children,
+      "settings",
+    );
+    assert.equal(redirect, null);
+    Guard({ children: "paid workspace" });
+    assert.equal(
+      redirect,
+      "/subscription-required?next=%2Fsettings%3Fref%3Daccount%23billing",
+    );
+  } finally {
+    if (locationBeforeTest === undefined) delete global.location;
+    else global.location = locationBeforeTest;
+  }
+});

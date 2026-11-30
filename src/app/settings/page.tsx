@@ -1,10 +1,11 @@
 "use client";
+import { CalendarDays, Check, Lightbulb, SlidersHorizontal, Target, UserRound } from "lucide-react";
+import { WorkspaceHeading, WorkspaceReadError } from "../../components/Workspace";
 import Billing from "../../components/Billing";
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { db, auth } from "../../firebase";
+import { db } from "../../firebase";
 import { collection, addDoc, getDocs, query, where, deleteDoc, doc as firestoreDoc, Timestamp as FirestoreTimestamp, doc, onSnapshot, setDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { useWorkspaceUser } from "../../components/SubscriptionGuard";
 import { Timestamp } from "firebase/firestore";
 
 interface UserProfile {
@@ -76,11 +77,10 @@ async function updateUserProfileWithLatestSchedule(userId: string) {
 }
 
 export default function SettingsPage() {
-  const [user, setUser] = useState<unknown>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const user = useWorkspaceUser();
+  const [readFailed, setReadFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
-  const router = useRouter();
   
   const [profile, setProfile] = useState<UserProfile>({
     userId: "",
@@ -128,21 +128,11 @@ export default function SettingsPage() {
     fixedCommissionAmount: '',
   });
 
-  // Auth guard
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user: unknown) => {
-      setUser(user);
-      setAuthLoading(false);
-      if (!user) router.replace("/signin?next=%2Fsettings");
-    });
-    return () => unsub();
-  }, [router]);
 
   // Load user profile
   useEffect(() => {
-    if (!user) return;
     
-    const userId = (user as { uid: string }).uid;
+    const userId = user.uid;
     const profileRef = doc(db, "userProfiles", userId);
     
     const unsub = onSnapshot(profileRef, (doc) => {
@@ -190,19 +180,18 @@ export default function SettingsPage() {
         };
         setProfile(defaultProfile);
       }
-    });
+    }, () => setReadFailed(true));
 
     return () => unsub();
   }, [user]);
 
   // Load commission schedules
   useEffect(() => {
-    if (!user) return;
-    const userId = (user as { uid: string }).uid;
+    const userId = user.uid;
     const q = query(collection(db, "commissionSchedules"), where("userId", "==", userId));
-    getDocs(q).then(snapshot => {
+    return onSnapshot(q, snapshot => {
       setCommissionSchedules(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as CommissionSchedule[]);
-    });
+    }, () => setReadFailed(true));
   }, [user, saved]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -251,13 +240,12 @@ export default function SettingsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
 
     setLoading(true);
     setSaved(false);
 
     try {
-      const userId = (user as { uid: string }).uid;
+      const userId = user.uid;
       const profileRef = doc(db, "userProfiles", userId);
       
       // Convert string values back to numbers for storage and handle undefined values
@@ -306,10 +294,9 @@ export default function SettingsPage() {
 
   const handleAddSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
     setLoading(true);
     try {
-      const userId = (user as { uid: string }).uid;
+      const userId = user.uid;
       
       // Fix date conversion to avoid timezone offset issues
       const [year, month, day] = newSchedule.yearStart.split('-').map(Number);
@@ -355,7 +342,7 @@ export default function SettingsPage() {
       await deleteDoc(firestoreDoc(db, "commissionSchedules", id));
       // Auto-update userProfile with latest schedule (or clear fields if none left)
       if (user) {
-        const userId = (user as { uid: string }).uid;
+        const userId = user.uid;
         await updateUserProfileWithLatestSchedule(userId);
       }
       setSaved(true);
@@ -366,53 +353,28 @@ export default function SettingsPage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <div className="text-gray-600 text-lg font-medium">Loading settings...</div>
-        </div>
-      </main>
-    );
-  }
+  if (readFailed) return <WorkspaceReadError />;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        {/* Header Section */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-4xl font-bold text-gray-900 mb-2">Account Settings</h1>
-              <p className="text-gray-600 text-lg">Configure your commission and tax preferences</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => router.push('/dashboard')}
-                className="bg-white/80 backdrop-blur-sm border border-gray-200 text-gray-700 px-4 py-2 rounded-xl font-medium shadow-sm hover:bg-white hover:shadow-md transition-all duration-200"
-              >
-                📊 Dashboard
-              </button>
-            </div>
-          </div>
-        </div>
+    <main className="workspace min-h-screen">
+      <div className="workspace-inner settings-inner">
+
+        <WorkspaceHeading title="Account settings" description="Manage your brokerage terms, financial goals, and subscription." />
+
 
         {/* Commission Schedules - moved to top */}
-        <div className="bg-white rounded-2xl shadow-lg p-8 mb-8">
+        <div className="workspace-panel p-8 mb-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-              <span className="text-2xl">📅</span>
-            </div>
+            <span className="section-icon"><CalendarDays aria-hidden="true" /></span>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">Commission Schedules</h2>
-              <p className="text-gray-500 text-sm">Manage your historical and current commission contracts</p>
+              <h2 className="text-2xl font-bold text-ink">Commission Schedules</h2>
+              <p className="text-muted text-sm">Manage your historical and current commission contracts</p>
             </div>
           </div>
           <div className="mb-4">
             <button
               onClick={() => setShowScheduleForm(!showScheduleForm)}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
+              className="bg-forest text-white px-6 py-2 rounded-lg font-semibold transition-all duration-300"
             >
               {showScheduleForm ? 'Cancel' : 'Add New Schedule'}
             </button>
@@ -420,49 +382,49 @@ export default function SettingsPage() {
           {showScheduleForm && (
             <form onSubmit={handleAddSchedule} className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Start Date</label>
-                <input type="date" required value={newSchedule.yearStart} onChange={e => setNewSchedule(s => ({ ...s, yearStart: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Start Date</label>
+                <input type="date" required value={newSchedule.yearStart} onChange={e => setNewSchedule(s => ({ ...s, yearStart: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Commission Type</label>
-                <select value={newSchedule.commissionType} onChange={e => setNewSchedule(s => ({ ...s, commissionType: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl">
+                <label className="block text-sm font-semibold text-ink mb-2">Commission Type</label>
+                <select value={newSchedule.commissionType} onChange={e => setNewSchedule(s => ({ ...s, commissionType: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg">
                   <option value="percentage">Percentage</option>
                   <option value="fixed">Fixed</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Company Split %</label>
-                <input type="number" value={newSchedule.companySplitPercent} onChange={e => setNewSchedule(s => ({ ...s, companySplitPercent: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Company Split %</label>
+                <input type="number" value={newSchedule.companySplitPercent} onChange={e => setNewSchedule(s => ({ ...s, companySplitPercent: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Company Split Cap</label>
-                <input type="number" value={newSchedule.companySplitCap} onChange={e => setNewSchedule(s => ({ ...s, companySplitCap: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Company Split Cap</label>
+                <input type="number" value={newSchedule.companySplitCap} onChange={e => setNewSchedule(s => ({ ...s, companySplitCap: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Royalty %</label>
-                <input type="number" value={newSchedule.royaltyPercent} onChange={e => setNewSchedule(s => ({ ...s, royaltyPercent: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Royalty %</label>
+                <input type="number" value={newSchedule.royaltyPercent} onChange={e => setNewSchedule(s => ({ ...s, royaltyPercent: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Royalty Cap</label>
-                <input type="number" value={newSchedule.royaltyCap} onChange={e => setNewSchedule(s => ({ ...s, royaltyCap: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Royalty Cap</label>
+                <input type="number" value={newSchedule.royaltyCap} onChange={e => setNewSchedule(s => ({ ...s, royaltyCap: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Estimated Tax %</label>
-                <input type="number" value={newSchedule.estimatedTaxPercent} onChange={e => setNewSchedule(s => ({ ...s, estimatedTaxPercent: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Estimated Tax %</label>
+                <input type="number" value={newSchedule.estimatedTaxPercent} onChange={e => setNewSchedule(s => ({ ...s, estimatedTaxPercent: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Fixed Commission Amount</label>
-                <input type="number" value={newSchedule.fixedCommissionAmount} onChange={e => setNewSchedule(s => ({ ...s, fixedCommissionAmount: e.target.value }))} className="w-full px-4 py-3 border border-gray-300 rounded-xl" />
+                <label className="block text-sm font-semibold text-ink mb-2">Fixed Commission Amount</label>
+                <input type="number" value={newSchedule.fixedCommissionAmount} onChange={e => setNewSchedule(s => ({ ...s, fixedCommissionAmount: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div className="md:col-span-2 flex justify-end">
-                <button type="submit" disabled={loading} className="bg-gradient-to-r from-green-600 to-lime-600 text-white px-8 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300">
+                <button type="submit" disabled={loading} className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300">
                   {loading ? 'Saving...' : 'Save Schedule'}
                 </button>
               </div>
             </form>
           )}
           <div className="overflow-x-auto">
-            <table className="min-w-full bg-white rounded-xl">
+            <table className="min-w-full bg-white rounded-lg">
               <thead>
                 <tr>
                   <th className="px-4 py-2 text-left">Start Date</th>
@@ -488,7 +450,7 @@ export default function SettingsPage() {
                     <td className="px-4 py-2">{sched.estimatedTaxPercent}</td>
                     <td className="px-4 py-2">{sched.fixedCommissionAmount}</td>
                     <td className="px-4 py-2">
-                      <button onClick={() => handleDeleteSchedule(sched.id)} className="text-red-600 hover:underline">Delete</button>
+                      <button onClick={() => handleDeleteSchedule(sched.id)} className="text-danger hover:underline">Delete</button>
                     </td>
                   </tr>
                 ))}
@@ -498,121 +460,117 @@ export default function SettingsPage() {
         </div>
 
         {/* How It Works Section - moved below Commission Schedules */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl shadow-xl p-8 mb-8 text-white">
+        <div className="bg-forest rounded-lg p-8 mb-8 text-white">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-              <span className="text-xl">💡</span>
-            </div>
+            <span className="section-icon"><Lightbulb aria-hidden="true" /></span>
             <h3 className="text-xl font-bold">How It Works</h3>
           </div>
-          <p className="text-blue-100 mb-4">
+          <p className="text-mist mb-4">
             When you enter a deal, the system automatically calculates your earnings based on these settings:
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
             <div>
               <h4 className="font-semibold mb-2">Commission Flow</h4>
-              <p className="text-blue-100">Total Deal → Your Commission → Company Split → Royalty → Gross → Taxes → Net</p>
+              <p className="text-mist">Total Deal → Your Commission → Company Split → Royalty → Gross → Taxes → Net</p>
             </div>
             <div>
               <h4 className="font-semibold mb-2">Cap Tracking</h4>
-              <p className="text-blue-100">Both company split and royalty have annual caps tracked on your dashboard.</p>
+              <p className="text-mist">Both company split and royalty have annual caps tracked on your dashboard.</p>
             </div>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Personal & Business Information */}
-          <div className="bg-white rounded-2xl shadow-lg p-8">
+          <div className="workspace-panel p-8">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">👤</span>
-              </div>
+              <span className="section-icon"><UserRound aria-hidden="true" /></span>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Personal & Business Information</h2>
-                <p className="text-gray-500 text-sm">Your contact and business details (all optional)</p>
+                <h2 className="text-2xl font-bold text-ink">Personal & Business Information</h2>
+                <p className="text-muted text-sm">Your contact and business details (all optional)</p>
               </div>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">First Name</label>
+                <label className="block text-sm font-semibold text-ink mb-2">First Name</label>
                 <input
                   type="text"
                   name="firstName"
                   value={profile.firstName ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="Enter your first name"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Last Name</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Last Name</label>
                 <input
                   type="text"
                   name="lastName"
                   value={profile.lastName ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="Enter your last name"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Email Address</label>
                 <input
                   type="email"
                   name="email"
                   value={profile.email ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="your.email@example.com"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Phone Number</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Phone Number</label>
                 <input
                   type="tel"
                   name="phone"
                   value={profile.phone ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="(555) 123-4567"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Company/Brokerage</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Company/Brokerage</label>
                 <input
                   type="text"
                   name="company"
                   value={profile.company ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="Your brokerage name"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">License Number</label>
+                <label className="block text-sm font-semibold text-ink mb-2">License Number</label>
                 <input
                   type="text"
                   name="licenseNumber"
                   value={profile.licenseNumber ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="Real estate license number"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">State</label>
+                <label className="block text-sm font-semibold text-ink mb-2">State</label>
                 <select
                   name="state"
                   value={profile.state ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                 >
                   <option value="">Select your state</option>
                   <option value="AL">Alabama</option>
@@ -669,13 +627,13 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">ZIP Code</label>
+                <label className="block text-sm font-semibold text-ink mb-2">ZIP Code</label>
                 <input
                   type="text"
                   name="zipCode"
                   value={profile.zipCode ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="12345"
                 />
               </div>
@@ -683,20 +641,18 @@ export default function SettingsPage() {
           </div>
 
           {/* Financial Goals */}
-          <div className="bg-white rounded-2xl shadow-lg p-8">
+          <div className="workspace-panel p-8">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">🎯</span>
-              </div>
+              <span className="section-icon"><Target aria-hidden="true" /></span>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Financial Goals</h2>
-                <p className="text-gray-500 text-sm">Set income targets and savings goals (optional)</p>
+                <h2 className="text-2xl font-bold text-ink">Financial Goals</h2>
+                <p className="text-muted text-sm">Set income targets and savings goals (optional)</p>
               </div>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Monthly Income Goal</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Monthly Income Goal</label>
                 <input
                   type="number"
                   name="monthlyGoal"
@@ -704,14 +660,14 @@ export default function SettingsPage() {
                   onChange={handleChange}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="0.00"
                 />
-                <p className="text-xs text-gray-500 mt-2">Target monthly take-home income</p>
+                <p className="text-xs text-muted mt-2">Target monthly take-home income</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Annual Income Goal</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Annual Income Goal</label>
                 <input
                   type="number"
                   name="annualGoal"
@@ -719,14 +675,14 @@ export default function SettingsPage() {
                   onChange={handleChange}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="0.00"
                 />
-                <p className="text-xs text-gray-500 mt-2">Target annual take-home income</p>
+                <p className="text-xs text-muted mt-2">Target annual take-home income</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Emergency Fund Target</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Emergency Fund Target</label>
                 <input
                   type="number"
                   name="emergencyFund"
@@ -734,14 +690,14 @@ export default function SettingsPage() {
                   onChange={handleChange}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="0.00"
                 />
-                <p className="text-xs text-gray-500 mt-2">Target emergency fund amount</p>
+                <p className="text-xs text-muted mt-2">Target emergency fund amount</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Monthly Retirement Contribution</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Monthly Retirement Contribution</label>
                 <input
                   type="number"
                   name="retirementContribution"
@@ -749,34 +705,32 @@ export default function SettingsPage() {
                   onChange={handleChange}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   placeholder="0.00"
                 />
-                <p className="text-xs text-gray-500 mt-2">Monthly retirement savings goal</p>
+                <p className="text-xs text-muted mt-2">Monthly retirement savings goal</p>
               </div>
             </div>
           </div>
 
           {/* Additional Settings */}
-          <div className="bg-white rounded-2xl shadow-lg p-8">
+          <div className="workspace-panel p-8">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                <span className="text-2xl">⚙️</span>
-              </div>
+              <span className="section-icon"><SlidersHorizontal aria-hidden="true" /></span>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Additional Settings</h2>
-                <p className="text-gray-500 text-sm">Customize your app experience</p>
+                <h2 className="text-2xl font-bold text-ink">Additional Settings</h2>
+                <p className="text-muted text-sm">Customize your app experience</p>
               </div>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Currency</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Currency</label>
                 <select
                   name="currency"
                   value={profile.currency ?? "USD"}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                 >
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (€)</option>
@@ -787,12 +741,12 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Timezone</label>
+                <label className="block text-sm font-semibold text-ink mb-2">Timezone</label>
                 <select
                   name="timezone"
                   value={profile.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                 >
                   <option value="America/New_York">Eastern Time</option>
                   <option value="America/Chicago">Central Time</option>
@@ -806,12 +760,12 @@ export default function SettingsPage() {
 
             {/* Notification Settings */}
             <div className="mt-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Notification Preferences</h3>
+              <h3 className="text-lg font-semibold text-ink mb-4">Notification Preferences</h3>
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-paper rounded-lg">
                   <div>
-                    <div className="font-medium text-gray-900">Cap Alerts</div>
-                    <div className="text-sm text-gray-500">Get notified when approaching royalty or company caps</div>
+                    <div className="font-medium text-ink">Cap Alerts</div>
+                    <div className="text-sm text-muted">Get notified when approaching royalty or company caps</div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -820,14 +774,14 @@ export default function SettingsPage() {
                       onChange={() => handleNotificationChange('capAlerts')}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    <div className="w-11 h-6 bg-rule peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-forest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-rule after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-forest"></div>
                   </label>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-paper rounded-lg">
                   <div>
-                    <div className="font-medium text-gray-900">Email Notifications</div>
-                    <div className="text-sm text-gray-500">Receive updates via email</div>
+                    <div className="font-medium text-ink">Email Notifications</div>
+                    <div className="text-sm text-muted">Receive updates via email</div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -836,14 +790,14 @@ export default function SettingsPage() {
                       onChange={() => handleNotificationChange('email')}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    <div className="w-11 h-6 bg-rule peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-forest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-rule after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-forest"></div>
                   </label>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <div className="flex items-center justify-between p-4 bg-paper rounded-lg">
                   <div>
-                    <div className="font-medium text-gray-900">Push Notifications</div>
-                    <div className="text-sm text-gray-500">Receive browser push notifications</div>
+                    <div className="font-medium text-ink">Push Notifications</div>
+                    <div className="text-sm text-muted">Receive browser push notifications</div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -852,7 +806,7 @@ export default function SettingsPage() {
                       onChange={() => handleNotificationChange('push')}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    <div className="w-11 h-6 bg-rule peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-forest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-rule after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-forest"></div>
                   </label>
                 </div>
               </div>
@@ -864,8 +818,8 @@ export default function SettingsPage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={loading}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 disabled:opacity-60 disabled:cursor-not-allowed"
+ disabled={loading}
+              className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? "Saving..." : "Save Settings"}
             </button>
@@ -873,18 +827,18 @@ export default function SettingsPage() {
 
           {/* Status Messages */}
           {saved && (
-            <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+            <div className="bg-mist border border-rule rounded-lg p-4">
               <div className="flex items-center gap-2">
-                <span className="text-green-500">✅</span>
-                <p className="text-green-600 text-sm font-medium">Settings saved successfully!</p>
+                <span className="text-forest"><Check aria-hidden="true" className="line-icon" /></span>
+                <p className="text-forest text-sm font-medium">Settings saved successfully!</p>
               </div>
             </div>
           )}
         </form>
       </div>
-      <div className="mt-12 text-center text-sm text-gray-500">
-        Need help? Email <a href="mailto:support@agentmoneytracker.com" className="underline hover:text-blue-600">support@agentmoneytracker.com</a>
+      <div className="mt-12 text-center text-sm text-muted">
+        Need help? Email <a href="mailto:support@agentmoneytracker.com" className="underline hover:text-forest">support@agentmoneytracker.com</a>
       </div>
     </main>
   );
-} 
+}
