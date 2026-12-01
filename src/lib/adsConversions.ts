@@ -6,6 +6,32 @@ const destinations = {
 type Receipt = { id: string; at: number; value: number; visitor: string };
 const queued = new Set<string>();
 const attributionWindow = 90 * 86400000;
+const day = 86400000;
+
+function alreadySent(key: string) {
+  if (queued.has(key)) return true;
+  try { return Boolean(localStorage.getItem(key)); }
+  catch { return false; }
+}
+
+function remember(key: string) {
+  try { localStorage.setItem(key, "1"); }
+  catch { /* In-memory deduplication still works. */ }
+}
+
+function reportMeta(event: "StartTrial" | "Purchase", receipt: Receipt) {
+  const key = "amt.meta." + receipt.id;
+  // A browser pixel timestamps events on delivery. Avoid attributing old payments to a new visit.
+  if (Date.now() - receipt.at >= day || alreadySent(key)) return;
+  queued.add(key);
+  const send = () => {
+    if (Date.now() - receipt.at >= day) return;
+    window.fbq("track", event, { currency: "USD", value: receipt.value }, { eventID: receipt.id });
+    remember(key);
+  };
+  if (typeof window.fbq?.callMethod === "function") send();
+  else window.addEventListener("amt-meta-ready", send, { once: true });
+}
 
 export function reportAdsReceipts(
   data: Record<string, unknown> | null | undefined,
@@ -30,9 +56,7 @@ export function reportAdsReceipts(
     )
       continue;
     const key = "amt.ads." + receipt.id;
-    if (queued.has(key)) continue;
     try {
-      if (localStorage.getItem(key)) continue;
       if (
         receipt.visitor &&
         receipt.visitor !== localStorage.getItem("amt.visitor")
@@ -41,6 +65,8 @@ export function reportAdsReceipts(
     } catch {
       // Google uses the transaction ID to deduplicate when browser storage is unavailable.
     }
+    reportMeta(kind === "adsTrial" ? "StartTrial" : "Purchase", receipt);
+    if (alreadySent(key)) continue;
     queued.add(key);
     const send = () => {
       window.gtag("event", "conversion", {
@@ -48,13 +74,7 @@ export function reportAdsReceipts(
         transaction_id: receipt.id,
         value: receipt.value,
         currency: "USD",
-        event_callback: () => {
-          try {
-            localStorage.setItem(key, "1");
-          } catch {
-            /* Storage is optional. */
-          }
-        },
+        event_callback: () => remember(key),
       });
     };
     if (typeof window.gtag === "function") send();

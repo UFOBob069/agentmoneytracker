@@ -401,8 +401,8 @@ test("the production tag queues verified receipts once and excludes ordinary vis
   let ready;
   global.window = {
     location: { hostname: "localhost" },
-    addEventListener: (_, callback) => {
-      ready = callback;
+    addEventListener: (event, callback) => {
+      if (event === "amt-analytics-ready") ready = callback;
     },
   };
   global.localStorage = {
@@ -493,4 +493,36 @@ test("a signed-out calculator submission opens signup and imports the same pendi
   assert.equal(repeated.status, 200);
   assert.deepEqual((await repeated.json()).estimate, input);
   assert.deepEqual(Object.keys(docs.get("userProfiles/user1").pipeline), [id]);
+});
+
+test("Meta queues fresh Stripe-confirmed acquisitions independently from Google and suppresses repeats", () => {
+  const report = () => load("src/lib/adsConversions.ts").reportAdsReceipts;
+  const send = report();
+  const id = "a".repeat(32), paidId = "b".repeat(32);
+  const storage = new Map([["amt.visitor", "here"], ["amt.ads." + id, "1"]]);
+  const listeners = new Map(), calls = [];
+  global.localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) };
+  global.window = {
+    location: { hostname: "www.agentmoneytracker.com" },
+    addEventListener: (event, cb) => listeners.set(event,cb),
+  };
+  try {
+    const trial = { id, visitor: "here", at: Date.now(), value: 0 };
+    const payment = { ...trial, id: paidId, value: 4.97 };
+    send({ status: "trialing" });
+    send({ adsTrial: { ...trial, visitor: "elsewhere" } });
+    send({ adsFirstPayment: { ...payment, value: 0 } });
+    assert.equal(listeners.size, 0);
+    send({ adsTrial: trial });
+    assert.equal(calls.length, 0);
+    window.fbq = Object.assign((...args) => calls.push(args), {callMethod() {}});
+    listeners.get("amt-meta-ready")();
+    send({ adsTrial: trial, adsFirstPayment: payment });
+    report()({ adsFirstPayment: payment });
+    send({ adsFirstPayment: { ...payment, id: "c".repeat(32), at: Date.now() - 2 * 86400000 } });
+    assert.deepEqual(calls, [
+      ["track", "StartTrial", {currency:"USD",value:0}, {eventID:id}],
+      ["track", "Purchase", {currency:"USD",value:4.97}, {eventID:paidId}],
+    ]);
+  } finally { delete global.window; delete global.localStorage; }
 });

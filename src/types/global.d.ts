@@ -12,7 +12,7 @@ declare global {
       }
     ) => void;
     dataLayer: unknown[];
-    fbq: (
+    fbq: ((
       command: 'track',
       eventName: string,
       parameters?: {
@@ -20,8 +20,9 @@ declare global {
         currency?: string;
         predicted_ltv?: string;
         [key: string]: unknown;
-      }
-    ) => void;
+      },
+      options?: { eventID: string }
+    ) => void) & { callMethod?: unknown };
   }
 }
 
