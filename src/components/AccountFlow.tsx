@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { Check } from "lucide-react";
+import styles from "./TrialSignup.module.css";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -42,7 +44,9 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
   async function authenticate(google: boolean) {
     setBusy(true);
     setError("");
-    setMessage(google ? "Choose your Google account in the sign-in window." : "");
+    setMessage(
+      google ? "Choose your Google account in the sign-in window." : "",
+    );
     try {
       const result = google
         ? await signInWithPopup(auth, new GoogleAuthProvider())
@@ -64,7 +68,8 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
               : "We couldn’t complete sign-in. Check your details and try again.",
       );
     } finally {
-      setBusy(false);setMessage("");
+      setBusy(false);
+      setMessage("");
     }
   }
   async function checkout(account: User) {
@@ -101,145 +106,205 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
     }
   }
   const offer = plans[plan];
+  const trialAction = "Start my 30-day free trial →";
+  const checkoutNote = signup && (
+    <p className={styles.checkoutNote}>
+      Next, confirm your card in Stripe. <strong>$0 today.</strong> Then{" "}
+      {offer.price}/{offer.period} after 30 days. Cancel in Settings before
+      renewal.
+    </p>
+  );
   const signinLink =
     "/signin?next=" +
     encodeURIComponent(
       "/signup?plan=" + plan + "&next=" + encodeURIComponent(next),
     );
   return (
-    <main className="auth-panel">
-      <p className="eyebrow">Agent Money Tracker</p>
-      <h1>{signup ? "Start your 30-day trial" : "Welcome back."}</h1>
-      {signup && next.startsWith("/deals?estimate=") && (
-        <p className="notice">Your closing estimate is ready. Continue to open it in Deals with your split, fees, and tax reserve filled in.</p>
-      )}
+    <main className={signup ? styles.layout : "auth-panel"}>
       {signup && (
-        <>
-          <fieldset>
-            <legend>Choose your billing cycle</legend>
-            <div className="flex gap-2 my-3">
-              {(Object.keys(plans) as Plan[]).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={plan === id ? "action small" : "secondary"}
-                  aria-pressed={plan === id}
-                  onClick={() => setPlan(id)}
-                >
-                  {plans[id].label} · {plans[id].price}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <p className="notice">
-            <b>$0 today · Cancel anytime.</b> Then {offer.price}/{offer.period} after 30
-            days. {plan === "yearly" ? "Nearly 2 months free with annual billing. " : ""}Payment method
-            required. Cancel before renewal in Settings. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
-          </p>
-        </>
+        <aside className={styles.included} aria-labelledby="trial-includes">
+          <p className="eyebrow">Included with either plan</p>
+          <h2 id="trial-includes">Put your next closing on the books.</h2>
+          <ul>
+            <li>
+              <Check aria-hidden="true" />
+              <span>
+                <strong>See your take-home.</strong> Apply your split, cap,
+                fees, and tax reserve to a real deal.
+              </span>
+            </li>
+            <li>
+              <Check aria-hidden="true" />
+              <span>
+                <strong>Keep the paperwork together.</strong> Save receipts, log
+                business miles, and export your records.
+              </span>
+            </li>
+            <li>
+              <Check aria-hidden="true" />
+              <span>
+                <strong>Plan for the gap between checks.</strong> See which
+                bills come due before your next closing.
+              </span>
+            </li>
+          </ul>
+        </aside>
       )}
-      {loading || !ready ? (
-        <p role="status">Checking your account…</p>
-      ) : !user ? (
-        <>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => authenticate(true)}
-          >
-            Continue with Google
-          </button>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              authenticate(false);
-            }}
-          >
-            <label>
-              Email
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                required
-                minLength={signup ? 6 : undefined}
-                autoComplete={signup ? "new-password" : "current-password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            <button className="primary" disabled={busy}>
-              {busy
-                ? "Please wait…"
-                : signup
-                  ? "Create account and go to checkout"
-                  : "Sign in"}
-            </button>
-          </form>
-          {!signup && (
+      <div className={signup ? "auth-panel " + styles.formPanel : undefined}>
+        <p className="eyebrow">Agent Money Tracker</p>
+        <h1>{signup ? "Start your 30-day trial" : "Welcome back."}</h1>
+        {signup && next.startsWith("/deals?estimate=") && (
+          <p className="notice">
+            Your closing estimate is ready. Continue to open it in Deals with
+            your split, fees, and tax reserve filled in.
+          </p>
+        )}
+        {signup && (
+          <>
+            <fieldset>
+              <legend>Choose your billing cycle</legend>
+              <div className="flex gap-2 my-3">
+                {(Object.keys(plans) as Plan[]).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={plan === id ? "action small" : "secondary"}
+                    aria-pressed={plan === id}
+                    onClick={() => setPlan(id)}
+                  >
+                    {plans[id].label} · {plans[id].price}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <p className={styles.price}>
+              <strong>$0 today.</strong> Card required. Then {offer.price}/
+              {offer.period}.
+              {plan === "yearly" &&
+                " Nearly 2 months free with annual billing."}
+            </p>
+          </>
+        )}
+        {loading || !ready ? (
+          <p role="status">Checking your account…</p>
+        ) : !user ? (
+          <>
             <button
-              className="text-action"
-              onClick={async () => {
-                setError("");
-                if (!email)
-                  return setMessage(
-                    "Enter your email above to request a reset link.",
-                  );
-                try {
-                  await sendPasswordResetEmail(auth, email);
-                  setMessage(
-                    "If an account matches, check your inbox for a reset link.",
-                  );
-                } catch {
-                  setError(
-                    "Unable to send a reset link. Check the email and retry.",
-                  );
-                }
+              className="secondary"
+              disabled={busy}
+              onClick={() => authenticate(true)}
+            >
+              {signup ? "Start my trial with Google" : "Continue with Google"}
+            </button>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                authenticate(false);
               }}
             >
-              Forgot password?
-            </button>
-          )}
-          <p>
-            {signup ? "Already have an account? " : "New here? "}
-            <Link
-              className="text-action"
-              href={
-                signup ? signinLink : "/signup?next=" + encodeURIComponent(next)
-              }
+              <label>
+                Email
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  required
+                  minLength={signup ? 6 : undefined}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              {signup && (
+                <p className={styles.finalClose}>
+                  {next.startsWith("/deals?estimate=")
+                    ? "Start your trial to open your saved closing."
+                    : "Start with one deal. See what you’ll take home."}
+                </p>
+              )}
+              <button className="primary" disabled={busy}>
+                {busy ? "Please wait…" : signup ? trialAction : "Sign in"}
+              </button>
+              {checkoutNote}
+            </form>
+            {!signup && (
+              <button
+                className="text-action"
+                onClick={async () => {
+                  setError("");
+                  if (!email)
+                    return setMessage(
+                      "Enter your email above to request a reset link.",
+                    );
+                  try {
+                    await sendPasswordResetEmail(auth, email);
+                    setMessage(
+                      "If an account matches, check your inbox for a reset link.",
+                    );
+                  } catch {
+                    setError(
+                      "Unable to send a reset link. Check the email and retry.",
+                    );
+                  }
+                }}
+              >
+                Forgot password?
+              </button>
+            )}
+            <p>
+              {signup ? "Already have an account? " : "New here? "}
+              <Link
+                className="text-action"
+                href={
+                  signup
+                    ? signinLink
+                    : "/signup?next=" + encodeURIComponent(next)
+                }
+              >
+                {signup ? "Sign in" : "Start my free trial"} →
+              </Link>
+            </p>
+          </>
+        ) : signup && !active ? (
+          <>
+            <p>Signed in as {user.email}</p>
+            <p className={styles.finalClose}>
+              {next.startsWith("/deals?estimate=")
+                ? "Your saved closing is ready for review."
+                : "Your first closing, expenses, and mileage belong in one place."}
+            </p>
+            <button
+              className="primary"
+              disabled={busy || !!accessError}
+              onClick={() => checkout(user)}
             >
-              {signup ? "Sign in" : "Start my free trial"} →
-            </Link>
+              {busy ? "Opening Stripe…" : trialAction}
+            </button>
+            {checkoutNote}
+          </>
+        ) : (
+          <p>Opening your workspace…</p>
+        )}
+        {message && <p role="status">{message}</p>}
+        {(error || accessError) && (
+          <p role="alert" className="error">
+            {error || accessError}
           </p>
-        </>
-      ) : signup && !active ? (
-        <>
-          <p>Signed in as {user.email}</p>
-          <button
-            className="primary"
-            disabled={busy || !!accessError}
-            onClick={() => checkout(user)}
-          >
-            {busy ? "Opening Stripe…" : "Continue to secure checkout →"}
-          </button>
-        </>
-      ) : (
-        <p>Opening your workspace…</p>
-      )}
-      {message && <p role="status">{message}</p>}
-      {(error || accessError) && (
-        <p role="alert" className="error">
-          {error || accessError}
-        </p>
-      )}
+        )}
+        {signup && (
+          <p className={styles.legal}>
+            <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
+          </p>
+        )}
+      </div>
     </main>
   );
 }

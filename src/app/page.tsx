@@ -1,3 +1,4 @@
+import FeatureShowcase from "../components/FeatureShowcase";
 import DashboardDemo from "../components/DashboardDemo";
 import HomepageSections from "../components/HomepageSections";
 import ClosingCalculator from "../components/ClosingCalculator";
@@ -100,42 +101,7 @@ export default function Home() {
           <ClosingCalculator />
         </div>
       </section>
-      <section id="features" className="band feature-band">
-        <div className="wrapper">
-          <p className="eyebrow">Features</p>
-          <h2 data-reveal>From closing day to the next check.</h2>
-          <div className="features">
-            {[
-              [
-                "Commission splits",
-                "See how much goes to your brokerage, how close you are to your cap, and what comes home.",
-                "Calculate my take-home",
-                "/commission-calculator",
-              ],
-              [
-                "Expenses & mileage",
-                "Keep receipts, trips, and cash expenses organized for your accountant.",
-                "Get the worksheet",
-                "/agent-expense-worksheet",
-              ],
-              [
-                "Between closings",
-                "Compare upcoming bills with the cash and commissions you expect to have available.",
-                "Explore the workflow",
-                "/for-agents",
-              ],
-            ].map(([h, p, t, u]) => (
-              <article key={h} data-reveal>
-                <h3>{h}</h3>
-                <p>{p}</p>
-                <Link className="text-action" href={u}>
-                  {t} →
-                </Link>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+      <FeatureShowcase />
       <section
         id="reviews"
         aria-labelledby="agent-quotes"
