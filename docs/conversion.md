@@ -32,3 +32,9 @@ Production Firestore rules should permit users to read their own subscription an
 ## Customer interviews
 
 The dashboard feedback link invites voluntary replies. For interviews, sample paying customers and people who canceled separately. Ask them to walk through their last closing, show how they planned for the next bills, and describe the point when they chose to pay or leave. Ask for permission before attributing a quote. Prioritize problems seen in both the funnel and customer accounts.
+
+## Google Ads
+
+The campaign's primary goal is a confirmed 30-day trial. Its secondary purchase action measures the first positive USD invoice for an acquisition. The legacy welcome-page visit is observation only. Eligibility starts with a new production checkout for a customer with no subscription history. The signed Stripe webhook records the outcomes on the authenticated subscriber's billing record. Zero-dollar invoices, later renewals and test events do not create additional conversions.
+
+The production Google tag sends these receipts when the subscriber opens the site in their checkout browser. It sends the amount, currency and a stable transaction ID. A subscriber who never returns after Stripe bills them can be absent from Google Ads. Use the Stripe cohort report above for complete payment counts. Google Ads attribution also requires an eligible ad interaction.

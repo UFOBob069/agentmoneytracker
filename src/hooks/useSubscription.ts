@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import { reportAdsReceipts } from "../lib/adsConversions";
 import type { UserSubscription } from "../lib/stripe";
 function asDate(value: unknown): Date | undefined {
   if (!value) return;
@@ -28,6 +29,7 @@ export function useSubscription() {
       setLoading(false);
     }
     function show(data: Record<string, unknown> | null | undefined) {
+      reportAdsReceipts(data);
       const interval = data?.planType;
       setSubscription(
         data

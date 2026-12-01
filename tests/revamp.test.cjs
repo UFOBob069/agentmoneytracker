@@ -319,3 +319,144 @@ test("branded auth uses the registered production hostname and preserves preview
  assert.equal(webConfigForHost("localhost").authDomain,firebaseConfig.authDomain);
  assert.equal(webConfigForHost("preview.vercel.app").authDomain,firebaseConfig.authDomain);
 });
+
+test("only a live completed new trial and its first positive invoice produce Google Ads receipts", async () => {
+  const { deps, docs, stripe, sessions } = fixture();
+  const create = load(
+    "src/app/api/stripe/create-checkout-session/route.ts",
+    deps,
+  ).POST;
+  await create({
+    nextUrl: new URL("https://www.agentmoneytracker.com"),
+    headers: new Headers(),
+    json: async () => ({ planType: "monthly" }),
+  });
+  const metadata = sessions.get("cs0").subscription_data.metadata;
+  assert.equal(metadata.adsAcquisition, "v1");
+  const subscription = {
+    id: "sub1",
+    metadata,
+    created: 100,
+    trial_start: 100,
+    status: "trialing",
+    customer: "customer1",
+    items: { data: [] },
+  };
+  stripe.subscriptions.retrieve = async () => subscription;
+  const webhook = load("src/app/api/stripe/webhook/route.ts", deps).POST;
+  process.env.STRIPE_WEBHOOK_SECRET = "fixture-only";
+  async function send(type, object, live = true) {
+    const response = await webhook(
+      new Request("https://amt.example", {
+        method: "POST",
+        body: JSON.stringify({
+          type,
+          livemode: live,
+          created: 100,
+          data: { object },
+        }),
+      }),
+    );
+    assert.equal(response.status, 200);
+  }
+  const record = () => docs.get("userSubscriptions/user1");
+  const checkout = { mode: "subscription", subscription: "sub1" };
+  await send("customer.subscription.created", { id: "sub1" });
+  await send("checkout.session.completed", checkout, false);
+  assert.equal(record().adsTrial, undefined);
+  await send("checkout.session.completed", checkout);
+  const trial = record().adsTrial;
+  assert.match(trial.id, /^[a-f0-9]{32}$/);
+  assert.equal(trial.value, 0);
+  await send("checkout.session.completed", checkout);
+  assert.deepEqual(record().adsTrial, trial);
+  const invoice = {
+    id: "in_first",
+    amount_paid: 0,
+    currency: "usd",
+    subscription: "sub1",
+    status_transitions: { paid_at: 200 },
+  };
+  await send("invoice.paid", invoice);
+  await send("invoice.paid", { ...invoice, amount_paid: 497 }, false);
+  assert.equal(record().adsFirstPayment, undefined);
+  await send("invoice.payment_succeeded", { ...invoice, amount_paid: 497 });
+  const paid = record().adsFirstPayment;
+  assert.equal(paid.value, 4.97);
+  assert.notEqual(paid.id, trial.id);
+  await send("invoice.paid", { ...invoice, amount_paid: 497 });
+  await send("invoice.paid", {
+    ...invoice,
+    id: "renewal",
+    amount_paid: 4999,
+    status_transitions: { paid_at: 300 },
+  });
+  assert.deepEqual(record().adsFirstPayment, paid);
+});
+
+test("the production tag queues verified receipts once and excludes ordinary visits", () => {
+  const { reportAdsReceipts } = load("src/lib/adsConversions.ts");
+  const calls = [],
+    storage = new Map([["amt.visitor", "visitor-a"]]);
+  let ready;
+  global.window = {
+    location: { hostname: "localhost" },
+    addEventListener: (_, callback) => {
+      ready = callback;
+    },
+  };
+  global.localStorage = {
+    getItem: (key) => storage.get(key),
+    setItem: (k, v) => storage.set(k, v),
+  };
+  try {
+    const r = {
+      id: "a".repeat(32),
+      at: Date.now(),
+      visitor: "visitor-a",
+      value: 0,
+    };
+    reportAdsReceipts({ adsTrial: r });
+    assert.equal(ready, undefined);
+    window.location.hostname = "www.agentmoneytracker.com";
+    reportAdsReceipts({ status: "active" });
+    reportAdsReceipts({ adsTrial: { ...r, visitor: "another-browser" } });
+    assert.equal(ready, undefined);
+    reportAdsReceipts({ adsTrial: r });
+    window.gtag = (...args) => {
+      calls.push(args);
+      args[2].event_callback();
+    };
+    ready();
+    reportAdsReceipts({ adsTrial: r });
+    const payment = { ...r, id: "b".repeat(32), value: 49.99 };
+    reportAdsReceipts({ adsFirstPayment: payment });
+    assert.equal(calls.length, 2);
+    assert.deepEqual(
+      calls.map((x) => [x[0], x[1], x[2].send_to, x[2].value, x[2].currency]),
+      [
+        [
+          "event",
+          "conversion",
+          "AW-17522906777/spElCNyC1MIdEJmtyaNB",
+          0,
+          "USD",
+        ],
+        [
+          "event",
+          "conversion",
+          "AW-17522906777/YAr-CIyD2MIdEJmtyaNB",
+          49.99,
+          "USD",
+        ],
+      ],
+    );
+    load("src/lib/adsConversions.ts").reportAdsReceipts({
+      adsFirstPayment: payment,
+    });
+    assert.equal(calls.length, 2);
+  } finally {
+    delete global.window;
+    delete global.localStorage;
+  }
+});

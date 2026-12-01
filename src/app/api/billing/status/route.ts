@@ -19,6 +19,8 @@ export async function GET(request: Request) {
       data
         ? {
             status: data.status,
+            adsTrial: data.adsTrial,
+            adsFirstPayment: data.adsFirstPayment,
             planType: data.planType,
             stripeCustomerId: data.stripeCustomerId,
             currentPeriodEnd: serialize(data.currentPeriodEnd),

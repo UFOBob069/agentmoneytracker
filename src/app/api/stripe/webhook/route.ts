@@ -1,7 +1,18 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { createHash } from "node:crypto";
 import { stripe } from "../../../../lib/stripe";
 import { adminDb } from "../../../../lib/firebaseAdmin";
+
+// A stable transaction ID deduplicates webhook retries, tabs and repeat visits.
+// Only this opaque identifier, currency and value are sent to Google Ads.
+function receiptId(kind: string, subscription: string) {
+  return createHash("sha256")
+    .update(kind + ":" + subscription)
+    .digest("hex")
+    .slice(0, 32);
+}
+
 export async function POST(request: Request) {
   if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET)
     return new Response("Webhook unavailable", { status: 503 });
@@ -27,7 +38,7 @@ export async function POST(request: Request) {
         legacy.subscription;
       if (invoice.id && invoice.amount_paid > 0 && typeof subId === "string") {
         const sub = await stripe.subscriptions.retrieve(subId);
-        if (sub.metadata.userId)
+        if (sub.metadata.userId) {
           await adminDb
             .collection("billingInvoices")
             .doc(invoice.id)
@@ -42,6 +53,34 @@ export async function POST(request: Request) {
               ),
               live: event.livemode,
             });
+          if (
+            event.livemode &&
+            sub.metadata.adsAcquisition === "v1" &&
+            invoice.currency === "usd"
+          ) {
+            const ref = adminDb
+              .collection("userSubscriptions")
+              .doc(sub.metadata.userId);
+            const paidAt =
+              (invoice.status_transitions.paid_at ?? event.created) * 1000;
+            await adminDb.runTransaction(async (tx) => {
+              const previous = (await tx.get(ref)).get("adsFirstPayment");
+              if (previous && previous.at <= paidAt) return;
+              tx.set(
+                ref,
+                {
+                  adsFirstPayment: {
+                    id: receiptId("paid", subId),
+                    at: paidAt,
+                    value: invoice.amount_paid / 100,
+                    visitor: sub.metadata.visitor || "",
+                  },
+                },
+                { merge: true },
+              );
+            });
+          }
+        }
       }
     }
     let id: string | undefined;
@@ -92,6 +131,21 @@ export async function POST(request: Request) {
                   ? sub.customer
                   : sub.customer.id,
               stripeSubscriptionId: id,
+              ...(event.type === "checkout.session.completed" &&
+              event.livemode &&
+              event.data.object.mode === "subscription" &&
+              sub.trial_start &&
+              sub.metadata.adsAcquisition === "v1" &&
+              !prev.get("adsTrial")
+                ? {
+                    adsTrial: {
+                      id: receiptId("trial", sub.id),
+                      at: sub.trial_start * 1000,
+                      value: 0,
+                      visitor: sub.metadata.visitor || "",
+                    },
+                  }
+                : {}),
               subscriptionCreated: sub.created,
               status: sub.status,
               planType:
