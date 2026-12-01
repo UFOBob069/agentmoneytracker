@@ -16,6 +16,19 @@ export default function Header({ children }: { children: React.ReactNode }) {
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => setOpen(false), [path]);
   const home = path === "/";
+  if (path === "/for-agents" && !user) {
+    return (
+      <>
+        <header className="brand-header agent-header">
+          <div className="nav-inner">
+            <Link className="wordmark" href="/"><span className="brand-mark" aria-hidden="true" />Agent Money Tracker</Link>
+            <Link href="/signin">Sign in</Link>
+          </div>
+        </header>
+        {children}
+      </>
+    );
+  }
   const links = user
     ? [
         ["Dashboard", "/dashboard"],

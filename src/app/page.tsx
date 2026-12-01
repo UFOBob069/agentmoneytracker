@@ -2,31 +2,13 @@ import DashboardDemo from "../components/DashboardDemo";
 import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
 import Link from "next/link";
+import { testimonials } from "../lib/testimonials";
 import { plans } from "../lib/offer";
 export const metadata = {
   title: "Real estate commission and expense tracker | Agent Money Tracker",
   alternates: { canonical: "/" },
 };
-const testimonials = [
-  {
-    name: "Sarah M.",
-    role: "Top Producer, Keller Williams",
-    quote:
-      "AgentMoneyTracker makes tracking my deals and expenses effortless. I love how fast and simple it is!",
-  },
-  {
-    name: "James T.",
-    role: "Realtor, Compass",
-    quote:
-      "The mileage tracker and receipt uploads save me hours every month. Highly recommend!",
-  },
-  {
-    name: "Linda C.",
-    role: "Broker Associate, eXp Realty",
-    quote:
-      "Finally, a tool built for agents that just works. My accountant loves the reports!",
-  },
-];
+
 
 const monthlyCents = Math.round(Number(plans.monthly.price.slice(1)) * 100);
 const annualCents = Math.round(Number(plans.yearly.price.slice(1)) * 100);

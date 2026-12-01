@@ -11,7 +11,7 @@ const chapters = [
   { start: 15, time: "0:15", title: "Track an expense" },
 ];
 
-export default function DashboardDemo() {
+export default function DashboardDemo({ calculatorHref = "#calculator" }: { calculatorHref?: string }) {
   const player = useRef<HTMLVideoElement>(null);
   const touched = useRef(false);
   const queuedSeek = useRef<number | null>(null);
@@ -135,7 +135,7 @@ export default function DashboardDemo() {
       {failed && (
         <p role="status">
           Video playback is unavailable. Read the walkthrough below or{" "}
-          <Link href="#calculator">try the calculator</Link>.
+          <Link href={calculatorHref}>try the calculator</Link>.
         </p>
       )}
       <details className={styles.transcript}>
