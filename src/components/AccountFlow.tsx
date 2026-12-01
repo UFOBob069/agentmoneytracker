@@ -110,6 +110,9 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
     <main className="auth-panel">
       <p className="eyebrow">Agent Money Tracker</p>
       <h1>{signup ? "Start your 30-day trial" : "Welcome back."}</h1>
+      {signup && next.startsWith("/deals?estimate=") && (
+        <p className="notice">Your closing estimate is ready. Continue to open it in Deals with your split, fees, and tax reserve filled in.</p>
+      )}
       {signup && (
         <>
           <fieldset>

@@ -16,9 +16,9 @@ export default function Calculator() {
       <ClosingCalculator />
       <h2>When a closing crosses your cap</h2>
       <p>
-        On $12,000 gross commission, a 20% brokerage share would be $2,400. If
-        only $800 remains before your cap, enter $800 above. The remaining
-        $1,600 stays with you before fees and reserves.
+        On $13,125 gross commission, a 20% brokerage share would be $2,625. If
+        only $600 remains before your cap, enter $600 above. The remaining
+        $2,025 stays with you before fees and reserves.
       </p>
     </main>
   );

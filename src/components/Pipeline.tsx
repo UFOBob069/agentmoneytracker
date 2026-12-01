@@ -9,7 +9,9 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { localDay } from "../lib/ledger";
+import type { ClosingEstimate } from "../lib/closingEstimate";
 export type PendingDeal = {
+  estimate?: ClosingEstimate;
   address: string;
   closeDate: string;
   totalDealAmount: string;
@@ -51,7 +53,7 @@ export default function Pipeline({
           .map(([id, row]) => (
             <li className="ledger-line" key={id}>
               <span>
-                <strong>{row.address}</strong> · {row.closeDate} · $
+                <strong>{row.address || "Calculator estimate"}</strong> · {row.closeDate} · $
                 {Number(row.totalDealAmount).toLocaleString()}
               </span>
               <button

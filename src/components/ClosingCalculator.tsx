@@ -1,31 +1,16 @@
 "use client";
-import { percentageClosing } from "../lib/commission";
+import { estimateClosing, calculatorDefaults } from "../lib/closingEstimate";
 import Link from "next/link";
 import { useState } from "react";
-import { auth } from "../firebase";
 import { track } from "../lib/offer";
 export default function ClosingCalculator() {
-  const [values, set] = useState({
-    price: "400000",
-    commission: "3",
-    split: "20",
-    fees: "300",
-    reserve: "25",
-    cap: "",
-  });
+  const [values, set] = useState(calculatorDefaults);
   const {
     gross,
     brokerage: share,
     taxes: reserve,
     takeHome,
-  } = percentageClosing({
-    price: Number(values.price),
-    percent: Number(values.commission),
-    split: Number(values.split),
-    cap: values.cap === "" ? Infinity : Number(values.cap),
-    fees: Number(values.fees),
-    reserve: Number(values.reserve),
-  });
+  } = estimateClosing(values);
   const money = (n: number) =>
     n.toLocaleString("en-US", { style: "currency", currency: "USD" });
   const labels = {
@@ -38,17 +23,9 @@ export default function ClosingCalculator() {
   };
   return (
     <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        try {
-          sessionStorage.setItem("closingEstimate", JSON.stringify(values));
-        } catch {
-          /* Saving is optional when browser storage is unavailable. */
-        }
-        track("calculator_save");
-        await auth.authStateReady();
-        location.assign(auth.currentUser ? "/deals" : "/signup?next=%2Fdeals");
-      }}
+      action="/api/closing-estimate"
+      method="post"
+      onSubmit={() => track("calculator_save")}
     >
       <div className="tool-fields">
         {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
@@ -56,6 +33,7 @@ export default function ClosingCalculator() {
             {labels[k]}
             <input
               type="number"
+              name={k}
               required={k !== "cap"}
               min="0"
               max={

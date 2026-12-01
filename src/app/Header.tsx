@@ -17,6 +17,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => setOpen(false), [path]);
   const home = path === "/";
+  const trialButton = <Link className="action small header-trial" href="/signup">Start my free trial</Link>;
   if (path === "/for-agents" && !user) {
     return (
       <>
@@ -24,6 +25,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
           <div className="nav-inner">
             <Link className="wordmark" href="/"><span className="brand-mark" aria-hidden="true" />Agent Money Tracker</Link>
             <Link href="/signin">Sign in</Link>
+            {trialButton}
           </div>
         </header>
         {children}
@@ -54,6 +56,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
             <span className="brand-mark" aria-hidden="true" />
             Agent Money Tracker
           </Link>
+          {home && !user && trialButton}
           <button
             className="menu-toggle"
             type="button"

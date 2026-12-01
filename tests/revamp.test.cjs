@@ -86,7 +86,7 @@ function fixture() {
     key,
     get: async () => ({
       exists: docs.has(key),
-      get: (k) => docs.get(key)?.[k],
+      get: (k) => k.split(".").reduce((record, field) => record?.[field], docs.get(key)),
     }),
     set: async (data, options) =>
       docs.set(key, { ...(options?.merge ? docs.get(key) : {}), ...data }),
@@ -459,4 +459,38 @@ test("the production tag queues verified receipts once and excludes ordinary vis
     delete global.window;
     delete global.localStorage;
   }
+});
+
+test("a signed-out calculator submission opens signup and imports the same pending deal on retry", async () => {
+  const { NextRequest } = require("next/server");
+  const { docs, deps } = fixture();
+  const estimates = load("src/lib/closingEstimate.ts", { "./commission": { percentageClosing } });
+  const { POST, PUT } = load("src/app/api/closing-estimate/route.ts", {
+    "../../../lib/closingEstimate": estimates,
+    "../../../lib/billingIdentity": deps["../../../../lib/billingIdentity"],
+    "../../../lib/firebaseAdmin": deps["../../../../lib/firebaseAdmin"],
+  });
+  const endpoint = "https://www.agentmoneytracker.com/api/closing-estimate";
+  const input = { price: "317500", commission: "2.6", split: "18", fees: "285.75", reserve: "23", cap: "0" };
+  const submitted = await POST(new NextRequest(endpoint, { method: "POST", body: new URLSearchParams(input) }));
+  assert.equal(submitted.status, 303);
+  const signup = new URL(submitted.headers.get("location"), endpoint);
+  assert.equal(signup.pathname, "/signup");
+  const destination = new URL(signup.searchParams.get("next"), endpoint);
+  const id = destination.searchParams.get("estimate");
+  assert.equal(destination.pathname, "/deals");
+  const cookie = submitted.cookies.get("amt-estimate-" + id);
+  assert(cookie.httpOnly);
+  assert.equal(cookie.path, "/api/closing-estimate");
+  const request = (hasCookie) => new NextRequest(endpoint, {
+    method: "PUT", body: JSON.stringify({ id, day: "2026-12-01" }),
+    headers: hasCookie ? { cookie: cookie.name + "=" + encodeURIComponent(cookie.value) } : {},
+  });
+  assert.equal((await PUT(request(true))).status, 403);
+  docs.set("userSubscriptions/user1", { status: "trialing" });
+  assert.equal((await PUT(request(true))).status, 200);
+  const repeated = await PUT(request(false));
+  assert.equal(repeated.status, 200);
+  assert.deepEqual((await repeated.json()).estimate, input);
+  assert.deepEqual(Object.keys(docs.get("userProfiles/user1").pipeline), [id]);
 });

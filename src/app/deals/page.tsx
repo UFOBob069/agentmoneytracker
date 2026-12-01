@@ -3,10 +3,11 @@ import { Banknote, Calculator, ClipboardList, Plus, Target, TrendingUp, Wallet }
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState, useRef } from "react";
 import { db } from "../../firebase";
-import Pipeline from "../../components/Pipeline";
+import Pipeline, { type PendingDeal } from "../../components/Pipeline";
 import { collection, runTransaction, deleteField, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, deleteDoc, updateDoc, getDocs } from "firebase/firestore";
 import { useWorkspaceUser } from "../../components/SubscriptionGuard";
 import {percentageClosing} from "../../lib/commission";
+import { estimateClosing, parseEstimate, type ClosingEstimate } from "../../lib/closingEstimate";
 import QuickSplit from "../../components/QuickSplit";
 import LedgerExport from "../../components/LedgerExport";
 import {entrySaved} from "../../components/Funnel";
@@ -367,12 +368,55 @@ export default function DealsPage() {
     referralFee: "",
     transactionFee: "",
   });
-  const [estimate,setEstimate]=useState<{split?:string;reserve?:string;cap?:string}>();
-  useEffect(()=>{try{const raw=sessionStorage.getItem('closingEstimate');if(!raw)return;
-    const saved=JSON.parse(raw);setEstimate(saved);
-    setForm(f=>({...f,totalDealAmount:saved.price,commissionPercent:saved.commission,transactionFee:saved.fees}));
-  }catch{/* Ignore an expired estimate. */}},[]);
+  const [estimate, setEstimate] = useState<ClosingEstimate>();
   const [error, setError] = useState("");
+  const [importIssue, setImportIssue] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [showDraft, setShowDraft] = useState(false);
+  const formPanel = useRef<HTMLDivElement>(null);
+  const openPending = React.useCallback((id: string, row: PendingDeal) => {
+    setForm({ address: row.address, closeDate: row.closeDate, totalDealAmount: row.totalDealAmount,
+      commissionPercent: row.commissionPercent, client: "", referralFee: "", transactionFee: row.estimate?.fees ?? "" });
+    setPendingId(id);
+    setEstimate(row.estimate);
+    setShowDraft(true);
+  }, []);
+  useEffect(() => {
+    let current = true;
+    const id = new URLSearchParams(location.search).get("estimate");
+    if (id) {
+      user.getIdToken().then(token => fetch("/api/closing-estimate", {
+        method: "PUT", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ id, day: localDay() }),
+      })).then(async response => {
+        if (!response.ok && response.status !== 404) throw Error("Estimate unavailable");
+        const row = response.ok ? await response.json() as PendingDeal : null;
+        if (!current) return;
+        if (row) { setImportIssue(""); openPending(id, row); }
+        else setImportIssue("This estimate is no longer available on this browser. Check your pending deals or return to the calculator.");
+      }).catch(() => {
+        if (current) setImportIssue("Your estimate could not be opened. Try again when your connection is ready.");
+      });
+    } else {
+      // Finish calculator handoffs begun on the previous version.
+      try {
+        const saved = parseEstimate(JSON.parse(sessionStorage.getItem("closingEstimate") ?? "null"));
+        if (saved) {
+          setEstimate(saved);
+          setForm(f => ({ ...f, totalDealAmount: saved.price, commissionPercent: saved.commission, transactionFee: saved.fees }));
+          setShowDraft(true);
+        }
+      } catch { /* No stored estimate. */ }
+    }
+    return () => { current = false; };
+  }, [user, attempt, openPending]);
+  useEffect(() => {
+    if (showDraft && !loading && termsReady && formPanel.current) {
+      formPanel.current.focus({ preventScroll: true });
+      formPanel.current.scrollIntoView({ block: "start" });
+      setShowDraft(false);
+    }
+  }, [showDraft, loading, termsReady]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [breakdown, setBreakdown] = useState<{
     steps: {
@@ -564,7 +608,9 @@ export default function DealsPage() {
       setPendingId("");
       setForm({address:"",client:"",closeDate:localDay(),totalDealAmount:"",commissionPercent:"",referralFee:"",transactionFee:""});
       entrySaved("deal",entry.id);
-      sessionStorage.removeItem("closingEstimate");
+      setEstimate(undefined);
+      if (new URLSearchParams(location.search).has("estimate")) history.replaceState(history.state, "", "/deals");
+      try { sessionStorage.removeItem("closingEstimate"); } catch { /* The closing is already saved. */ }
       setBreakdown(null);
       try { await recalculateAllDealsForYear(user.uid, commissionSchedules, db); }
       catch { setError("Your closing was saved. Reload to check the cap totals before entering another deal."); }
@@ -688,20 +734,24 @@ export default function DealsPage() {
           <Metric icon={Target} label="Caps Remaining" detail="Royalty + Company">{!mostRecentSchedule ? "Set up split" : mostRecentSchedule.companyUncapped && !Number(mostRecentSchedule.royaltyCap) ? "Uncapped" : "$" + round2(remainingRoyaltyCap + remainingCompanyCap).toLocaleString()}</Metric>
         </dl>
 
-        <Pipeline uid={user.uid} onClose={(id,row)=>{setForm({...row,client:"",referralFee:"",transactionFee:""});setPendingId(id);document.getElementById("new-closing")?.scrollIntoView()}}/>
-        {/* Add Deal Form */}
-        <div className="workspace-panel p-8 mb-8">
+        {importIssue && <p className="notice" role="alert">{importIssue} <button className="text-action" onClick={() => setAttempt(n => n + 1)}>Retry</button></p>}
+        <Pipeline uid={user.uid} onClose={openPending}/>
+        <div className="workspace-panel p-8 mb-8" ref={formPanel} tabIndex={-1} aria-labelledby="deal-form-title">
           <div className="flex items-center gap-3 mb-6">
             <span className="section-icon"><Plus aria-hidden="true" /></span>
           <div>
-              <h2 className="text-2xl font-bold text-ink">Add New Deal</h2>
+              <h2 id="deal-form-title" className="text-2xl font-bold text-ink">{estimate ? "Your closing estimate" : "Add New Deal"}</h2>
               <p className="text-muted text-sm">Enter your sale price and negotiated commission to see your take-home.</p>
             </div>
           </div>
           
+          {estimate && <div className="notice mb-4">
+            <strong>{estimateClosing(estimate).takeHome.toLocaleString("en-US", { style: "currency", currency: "USD" })} estimated take-home</strong>
+            <p>Your calculator estimate uses a {estimate.split}% brokerage share, {Number(estimate.fees).toLocaleString("en-US", {style:"currency",currency:"USD"})} in fees, and a {estimate.reserve}% tax reserve{estimate.cap !== "" ? " with $" + Number(estimate.cap).toLocaleString() + " left on your brokerage cap" : ""}. Review your brokerage terms and property details before recording the closing.</p>
+          </div>}
           <form id="new-closing" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6" autoComplete="off">
-            {pendingId && <p className="notice md:col-span-2">Recording a pending closing. <button type="button" onClick={()=>{setPendingId("");setForm({address:"",client:"",closeDate:localDay(),totalDealAmount:"",commissionPercent:"",referralFee:"",transactionFee:""})}}>Cancel</button></p>}
-            {!getCommissionScheduleForDate(new Date(form.closeDate+"T00:00:00"),commissionSchedules) ? <QuickSplit uid={user.uid} day={form.closeDate} initial={estimate}/> : deals.length===0 && <p className="notice md:col-span-2">Step 3 of 3 · Record your first closing below.</p>}
+            {pendingId && <p className="notice md:col-span-2">Recording a pending closing. <button type="button" onClick={()=>{setPendingId("");setEstimate(undefined);if(new URLSearchParams(location.search).has("estimate")) history.replaceState(history.state,"","/deals");setForm({address:"",client:"",closeDate:localDay(),totalDealAmount:"",commissionPercent:"",referralFee:"",transactionFee:""})}}>Cancel</button></p>}
+            {!getCommissionScheduleForDate(new Date(form.closeDate+"T00:00:00"),commissionSchedules) ? <QuickSplit key={pendingId || (estimate ? "calculator" : "new")} uid={user.uid} day={form.closeDate} initial={estimate}/> : deals.length===0 && <p className="notice md:col-span-2">Step 3 of 3 · Record your first closing below.</p>}
             <div className="relative">
               <label className="block text-sm font-semibold text-ink mb-2">Property Address</label>
               <input 

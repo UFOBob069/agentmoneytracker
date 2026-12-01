@@ -1,6 +1,6 @@
 import { Check, Route, ReceiptText, Wallet } from "lucide-react";
 import DashboardDemo from "../../components/DashboardDemo";
-import { testimonials } from "../../lib/testimonials";
+import { customerDealCount, testimonials } from "../../lib/testimonials";
 import TrialOffer from "./TrialOffer";
 import ClosingExample from "./ClosingExample";
 import styles from "./landing.module.css";
@@ -42,7 +42,7 @@ export default function Agents() {
             How much of your next closing <em>is yours to keep?</em>
           </h1>
           <p className={styles.lead}>
-            A $12,000 commission can leave you with $6,975 to spend. See where
+            Reached your brokerage cap? On a $600,000 sale, see how much more of the commission stays with you. Track where
             the rest goes, what to set aside for taxes, and what’s safe to pay
             yourself.
           </p>
@@ -77,7 +77,8 @@ export default function Agents() {
         <div className={styles.sectionInner}>
           <p className={styles.kicker}>Agent testimonials</p>
           <h2 id="proof-heading">In agents’ own words.</h2>
-          <div className={styles.quotes}>
+          <p className="customer-deal-count">{customerDealCount}</p>
+            <div className={styles.quotes}>
             {testimonials.slice(0, 2).map(({ name, role, quote }) => (
               <figure key={name}>
                 <span aria-label="5 out of 5 stars" role="img">
