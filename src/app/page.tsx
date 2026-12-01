@@ -1,9 +1,10 @@
+import FeatureShowcase from "../components/FeatureShowcase";
 import DashboardDemo from "../components/DashboardDemo";
 import HomepageSections from "../components/HomepageSections";
 import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
 import Link from "next/link";
-import { testimonials } from "../lib/testimonials";
+import { customerDealCount, testimonials } from "../lib/testimonials";
 import { plans } from "../lib/offer";
 export const metadata = {
   title: "Real estate commission and expense tracker | Agent Money Tracker",
@@ -52,8 +53,8 @@ export default function Home() {
           </div>
           <div className="property-heading">
             <div>
-              <h2>Park Avenue closing</h2>
-              <p>$400,000 sale · 3% illustrative commission</p>
+              <h2>Starter-home closing</h2>
+              <p>$250,000 sale · 2.5% illustrative commission</p>
             </div>
             <Image
               src="/park-avenue.webp"
@@ -66,10 +67,10 @@ export default function Home() {
           </div>
           <dl>
             {[
-              ["Gross commission", "$12,000"],
-              ["Brokerage split · 20%", "−$2,400"],
-              ["Transaction fee", "−$300"],
-              ["Tax reserve · 25%", "−$2,325"],
+              ["Gross commission", "$6,250"],
+              ["Brokerage split · 20%", "−$1,250"],
+              ["Transaction fee", "−$200"],
+              ["Tax reserve · 25%", "−$1,200"],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -79,7 +80,7 @@ export default function Home() {
           </dl>
           <div className="statement-total">
             <span>Estimated take-home</span>
-            <strong>$6,975</strong>
+            <strong>$3,600</strong>
           </div>
         </aside>
       </section>
@@ -100,42 +101,7 @@ export default function Home() {
           <ClosingCalculator />
         </div>
       </section>
-      <section id="features" className="band feature-band">
-        <div className="wrapper">
-          <p className="eyebrow">Features</p>
-          <h2 data-reveal>From closing day to the next check.</h2>
-          <div className="features">
-            {[
-              [
-                "Commission splits",
-                "See how much goes to your brokerage, how close you are to your cap, and what comes home.",
-                "Calculate my take-home",
-                "/commission-calculator",
-              ],
-              [
-                "Expenses & mileage",
-                "Keep receipts, trips, and cash expenses organized for your accountant.",
-                "Get the worksheet",
-                "/agent-expense-worksheet",
-              ],
-              [
-                "Between closings",
-                "Compare upcoming bills with the cash and commissions you expect to have available.",
-                "Explore the workflow",
-                "/for-agents",
-              ],
-            ].map(([h, p, t, u]) => (
-              <article key={h} data-reveal>
-                <h3>{h}</h3>
-                <p>{p}</p>
-                <Link className="text-action" href={u}>
-                  {t} →
-                </Link>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+      <FeatureShowcase />
       <section
         id="reviews"
         aria-labelledby="agent-quotes"
@@ -143,6 +109,7 @@ export default function Home() {
       >
         <p className="eyebrow">Agent testimonials</p>
         <h2 id="agent-quotes" data-reveal>In agents’ own words.</h2>
+        <p className="customer-deal-count">{customerDealCount}</p>
         <div className="quote-grid">
           {testimonials.map(({ name, role, quote }) => (
             <figure key={name} data-reveal>

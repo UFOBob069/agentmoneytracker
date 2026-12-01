@@ -17,13 +17,13 @@ const splits = [
 ];
 
 export default function ClosingExample() {
-  const [share, setShare] = useState(20);
+  const [share, setShare] = useState(0);
   const example = percentageClosing({
-    price: 400000,
-    percent: 3,
+    price: 600000,
+    percent: 2.5,
     split: share,
-    cap: 12000,
-    fees: 300,
+    cap: Infinity,
+    fees: 400,
     reserve: 25,
   });
   return (
@@ -36,7 +36,7 @@ export default function ClosingExample() {
         <div className={styles.receiptHead}>
           <div>
             <p className={styles.kicker}>Example closing</p>
-            <h2 id="example-title">Park Avenue</h2>
+            <h2 id="example-title">After the cap</h2>
           </div>
           <Image
             src="/park-avenue.webp"
@@ -47,7 +47,7 @@ export default function ClosingExample() {
           />
         </div>
         <p className={styles.caption}>
-          $400,000 sale · 3% negotiated commission
+          $600,000 sale · 2.5% negotiated commission
         </p>
         <fieldset className={styles.split}>
           <legend>
@@ -80,7 +80,7 @@ export default function ClosingExample() {
           </div>
           <div>
             <dt>Transaction fee</dt>
-            <dd>−$300</dd>
+            <dd>−$400</dd>
           </div>
           <div>
             <dt>Tax reserve · 25%</dt>

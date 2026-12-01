@@ -1,0 +1,105 @@
+.layout {
+  max-width: 1040px;
+  margin: clamp(20px, 5vw, 64px) auto;
+  padding: 0 clamp(12px, 3.5vw, 36px);
+  display: grid;
+  grid-template-columns: 0.9fr 1.15fr;
+  align-items: start;
+  gap: clamp(16px, 3vw, 36px);
+}
+.included {
+  background: #173e30;
+  color: #fff;
+  border-radius: 14px;
+  padding: clamp(22px, 3vw, 40px);
+}
+.included > p {
+  color: #d8efac;
+}
+.included h2 {
+  font:
+    400 clamp(2.6rem, 4.5vw, 4rem)/1.02 "Instrument Serif",
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 0.7rem 0 1.5rem;
+}
+.included ul {
+  display: grid;
+  gap: 1.05rem;
+}
+.included li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: baseline;
+  border-top: 1px solid #48705b;
+  padding-top: 0.9rem;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.included li strong {
+  display: block;
+  font-weight: 700;
+}
+.included li svg {
+  color: #def0a7;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.2rem;
+}
+.layout .formPanel {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.formPanel .price {
+  font-size: 0.9rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+.formPanel .finalClose {
+  font-weight: 700;
+  margin: 1rem 0 0.15rem;
+  color: var(--ink);
+}
+.formPanel .checkoutNote {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  margin: 0.25rem 0 1rem;
+  color: var(--muted);
+}
+.formPanel .legal {
+  font-size: 0.8rem;
+  margin-bottom: 0;
+}
+.legal a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (max-width: 740px) {
+  .layout {
+    grid-template-columns: 1fr;
+    max-width: 550px;
+  }
+  .included {
+    padding: 1.15rem 1.3rem;
+  }
+  .included h2 {
+    font-size: 2.3rem;
+    margin: 0.4rem 0 0.75rem;
+  }
+  .included ul {
+    gap: 0.45rem;
+  }
+  .included li {
+    border: 0;
+    padding: 0;
+    font-size: 0.85rem;
+    line-height: 1.38;
+  }
+  .included li strong {
+    display: inline;
+  }
+}
