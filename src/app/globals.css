@@ -717,10 +717,77 @@ a {
 .section-links a[aria-current] {font-weight: 750}
 .section-picker {display: none}
 html:has(.home-header) {scroll-padding-top: 113px}
-.floating-trial {position: fixed; right: max(20px,env(safe-area-inset-right)); bottom: max(18px,env(safe-area-inset-bottom)); display: inline-flex; align-items:center; gap:.65rem; min-height:48px; padding:.65rem 1.1rem; background:#153f31; color:#fff; border:1px solid #e5f4ad; border-radius:999px; box-shadow:0 4px 18px #122e2938; font-size:.9rem; font-weight:700}
-.floating-trial svg {color:#e5f4ad}
-.floating-trial:hover {background:#092d23}
-.brand-app:has(.home-header) .foot {padding-bottom:85px}
+.floating-trial {
+  position: fixed;
+  z-index: 25;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  min-height: 54px;
+  min-width: 13.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .55rem .62rem .55rem 1.1rem;
+  border: 1px solid #aac59d;
+  border-radius: 999px;
+  background: #153f31;
+  color: white;
+  box-shadow: 0 5px 22px #122e2940;
+}
+.floating-trial:hover { background: #092d23; }
+.floating-offer, .floating-label { display: block; }
+.floating-offer { font-size: .67rem; font-weight: 600; color: #d9efad; line-height: 1.25; }
+.floating-label { font-size: .92rem; font-weight: 700; line-height: 1.4; }
+.floating-arrow {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #dcf1ab;
+  color: #153f31;
+}
+.brand-app:has(.floating-trial) .foot { padding-bottom: calc(85px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: no-preference) {
+  .floating-label { animation: cta-label-in .32s ease-out; }
+  .floating-arrow svg { transition: transform .2s; }
+  .floating-trial:hover .floating-arrow svg { transform: translateX(2px); }
+  .editorial [data-reveal].arrived {
+    animation: section-arrival .65s cubic-bezier(.2,.75,.25,1) backwards;
+  }
+  .editorial [data-reveal].arrived:focus-within { animation: none; }
+  .editorial .quote-grid .arrived blockquote { animation: quote-arrival .8s ease-out; }
+  .editorial .pricing-intro.arrived::before {
+    content: "";
+    display: block;
+    width: 3.25rem;
+    height: 2px;
+    background: #d9efaa;
+    transform-origin: left;
+    animation: rule-arrival .7s ease-out both;
+    position: absolute;
+    top: -.65rem;
+  }
+  .editorial .pricing-intro { position: relative; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 761px) {
+  .editorial :is(.features, .quote-grid, .billing-options) > .arrived:nth-child(2) { animation-delay: 80ms; }
+  .editorial :is(.features, .quote-grid) > .arrived:nth-child(3) { animation-delay: 160ms; }
+}
+@keyframes cta-label-in {
+  from { opacity: .35; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes section-arrival {
+  from { opacity: .45; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes quote-arrival {
+  from { transform: translateX(-7px); }
+  to { transform: translateX(0); }
+}
+@keyframes rule-arrival { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .feature-band {background:#faf9f0; border-block:1px solid var(--line)}
 .review-stars {color:#98600d; font-size:1.12rem; letter-spacing:.12em; line-height:1; width:fit-content}
 
@@ -758,7 +825,7 @@ html:has(.home-header) {scroll-padding-top: 113px}
   .mobile-section-links a {min-height:44px; display:flex; align-items:center; padding:0 .85rem; border-radius:5px}
   .mobile-section-links a[aria-current] {background:#eaf0e6;font-weight:700}
   html:has(.home-header) {scroll-padding-top:107px}
-  .floating-trial {right:max(12px,env(safe-area-inset-right)); bottom:max(10px,env(safe-area-inset-bottom)); min-height:44px; padding:.6rem .9rem}
+  .floating-trial {right:max(12px,env(safe-area-inset-right)); bottom:max(10px,env(safe-area-inset-bottom)); min-height:48px; min-width:12.75rem; padding:.42rem .5rem .42rem .9rem}
   body:has(.editorial input:focus) .floating-trial {display:none}
 }
 @media(max-width:620px) {

@@ -1,4 +1,5 @@
 import DashboardDemo from "../components/DashboardDemo";
+import HomepageSections from "../components/HomepageSections";
 import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,7 +20,7 @@ const equivalent = asDollars(annualCents / 12);
 
 export default function Home() {
   return (
-    <main className="editorial">
+    <HomepageSections>
       <section id="overview" className="hero wrapper">
         <div className="hero-copy">
           <p className="eyebrow">
@@ -82,12 +83,12 @@ export default function Home() {
           </div>
         </aside>
       </section>
-      <section id="demo" className="wrapper showcase">
+      <section id="demo" className="wrapper showcase" data-reveal>
         <DashboardDemo />
       </section>
       <section id="calculator" className="band">
         <div className="wrapper calculator-layout">
-          <div>
+          <div data-reveal>
             <p className="eyebrow">Free commission calculator</p>
             <h2>Run your next closing.</h2>
             <p>
@@ -102,7 +103,7 @@ export default function Home() {
       <section id="features" className="band feature-band">
         <div className="wrapper">
           <p className="eyebrow">Features</p>
-          <h2>From closing day to the next check.</h2>
+          <h2 data-reveal>From closing day to the next check.</h2>
           <div className="features">
             {[
               [
@@ -124,7 +125,7 @@ export default function Home() {
                 "/for-agents",
               ],
             ].map(([h, p, t, u]) => (
-              <article key={h}>
+              <article key={h} data-reveal>
                 <h3>{h}</h3>
                 <p>{p}</p>
                 <Link className="text-action" href={u}>
@@ -141,10 +142,10 @@ export default function Home() {
         className="wrapper agent-quotes"
       >
         <p className="eyebrow">Agent testimonials</p>
-        <h2 id="agent-quotes">In agents’ own words.</h2>
+        <h2 id="agent-quotes" data-reveal>In agents’ own words.</h2>
         <div className="quote-grid">
           {testimonials.map(({ name, role, quote }) => (
-            <figure key={name}>
+            <figure key={name} data-reveal>
               <span
                 className="review-stars"
                 role="img"
@@ -167,7 +168,7 @@ export default function Home() {
         className="home-pricing"
       >
         <div className="wrapper">
-          <div className="pricing-intro">
+          <div className="pricing-intro" data-reveal>
             <p className="eyebrow">Pricing</p>
             <h2 id="plan-heading">Choose your billing cycle.</h2>
             <p>
@@ -183,6 +184,7 @@ export default function Home() {
                 <article
                   className={annual ? "billing-card annual" : "billing-card"}
                   key={id}
+                  data-reveal
                 >
                   <div className="billing-card-head">
                     <h3>{plan.label}</h3>
@@ -233,7 +235,7 @@ export default function Home() {
       </section>
       <section id="faq" className="wrapper trust">
         <p className="eyebrow">FAQ</p>
-        <h2>Before you sign up</h2>
+        <h2 data-reveal>Before you sign up</h2>
         <details open>
           <summary>Will this work with my brokerage?</summary>
           <p>
@@ -270,6 +272,6 @@ export default function Home() {
           </p>
         </details>
       </section>
-    </main>
+    </HomepageSections>
   );
 }

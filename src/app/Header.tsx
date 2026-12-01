@@ -1,5 +1,6 @@
 "use client";
 import HomeNavigation from "../components/HomeNavigation";
+import StickyTrial from "../components/StickyTrial";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,6 +27,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {children}
+        <StickyTrial page="/for-agents" />
       </>
     );
   }
@@ -107,7 +109,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
             )}
           </nav>
         </div>
-        {home && <HomeNavigation menuOpen={open} />}
+        {home && <HomeNavigation />}
       </header>
       {signOutError && (
         <p className="wrapper error" role="alert">
@@ -120,6 +122,9 @@ export default function Header({ children }: { children: React.ReactNode }) {
         </main>
       ) : (
         children
+      )}
+      {!open && !signingOut && (home || path === "/for-agents") && (
+        <StickyTrial key={path} page={home ? "/" : "/for-agents"} />
       )}
     </>
   );
