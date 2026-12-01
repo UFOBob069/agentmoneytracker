@@ -1,0 +1,303 @@
+.page {
+  color: var(--ink);
+}
+.hero,
+.sectionInner,
+.film,
+.close {
+  width: min(1150px, 100%);
+  margin-inline: auto;
+  padding-inline: clamp(20px, 5vw, 64px);
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: clamp(28px, 5.5vw, 85px);
+  padding-block: clamp(38px, 6vw, 84px);
+}
+.kicker {
+  font-size: 0.74rem;
+  line-height: 1.55;
+  font-weight: 730;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.hero h1 {
+  font:
+    400 clamp(3.5rem, 5.8vw, 5.7rem)/0.98 "Instrument Serif",
+    Georgia,
+    serif;
+  margin: 0.22em 0 0.27em;
+  text-wrap: balance;
+}
+.hero h1 em {
+  color: var(--green);
+}
+.lead,
+.close > div > p:not(.kicker) {
+  max-width: 43ch;
+  font-size: clamp(1.05rem, 1.5vw, 1.18rem);
+  line-height: 1.55;
+}
+.offer {
+  margin-top: 1.55rem;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  min-height: 51px;
+  border-radius: 7px;
+  padding: 0.8rem 1.4rem;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+}
+.cta:hover {
+  background: #0a3929;
+}
+.offer p {
+  max-width: 38ch;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  margin-top: 0.68rem;
+}
+.offer p strong {
+  color: var(--ink);
+}
+.frame {
+  scroll-margin-top: 20px;
+  padding: clamp(15px, 2.8vw, 37px);
+  border-radius: 15px;
+  background-color: #184c39;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 19px,
+    #ffffff09 19px 20px
+  );
+}
+.receipt {
+  padding: clamp(18px, 2.4vw, 32px);
+  border-radius: 3px;
+  background: #fffdf5;
+  box-shadow: 0 9px 23px #08241750;
+}
+.receiptHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.receiptHead h2 {
+  font:
+    400 clamp(2.1rem, 3.2vw, 3rem)/1.03 "Instrument Serif",
+    Georgia,
+    serif;
+  margin: 0.12em 0;
+}
+.house {
+  width: clamp(72px, 8vw, 108px);
+  height: auto;
+  mix-blend-mode: multiply;
+}
+.caption {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 0.3rem;
+}
+.split {
+  border: 0;
+  margin: 1.15rem 0 0.95rem;
+  padding: 0;
+}
+.split legend {
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+.split legend span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.split > div {
+  display: flex;
+  border-radius: 6px;
+  padding: 3px;
+  background: #e9ede4;
+}
+.split button {
+  flex: 1;
+  min-height: 36px;
+  font-size: 0.83rem;
+  font-weight: 650;
+  border-radius: 4px;
+}
+.split button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.lines {
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.lines > div,
+.net {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.lines > div {
+  margin-top: 0.25rem;
+}
+.lines dd,
+.net strong {
+  font-variant-numeric: tabular-nums;
+}
+.net {
+  margin-top: 0.85rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed #849285;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.net strong {
+  color: var(--green);
+  font:
+    400 clamp(2rem, 3vw, 3rem)/1 "Instrument Serif",
+    Georgia,
+    serif;
+}
+.story,
+.proof {
+  border-block: 1px solid var(--line);
+}
+.story {
+  background: #eef1e9;
+}
+.sectionInner,
+.film,
+.close {
+  padding-block: clamp(38px, 5.2vw, 72px);
+}
+.sectionInner h2,
+.close h2 {
+  max-width: 24ch;
+  font:
+    400 clamp(2.25rem, 4vw, 3.8rem)/1.03 "Instrument Serif",
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 0.2em 0 0.55em;
+}
+.benefits,
+.quotes {
+  display: grid;
+  gap: clamp(1.4rem, 3.6vw, 3rem);
+}
+.benefits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.benefits article {
+  border-top: 1px solid #bac8b8;
+  padding-top: 1.1rem;
+}
+.benefits svg {
+  color: var(--green);
+}
+.benefits h3 {
+  font-size: 1.16rem;
+  font-weight: 700;
+  line-height: 1.28;
+  margin: 0.7rem 0 0.45rem;
+}
+.benefits p {
+  font-size: 0.97rem;
+  line-height: 1.55;
+}
+.proof {
+  background: #f3f0e6;
+}
+.quotes {
+  grid-template-columns: 1fr 1fr;
+}
+.quotes figure {
+  border-left: 2px solid #b1a37a;
+  padding-left: 1.15rem;
+}
+.quotes figure > span {
+  color: #805618;
+  letter-spacing: 0.1em;
+}
+.quotes blockquote {
+  font:
+    400 clamp(1.45rem, 2.6vw, 2rem)/1.18 "Instrument Serif",
+    Georgia,
+    serif;
+  margin: 0.45rem 0 0.8rem;
+}
+.quotes figcaption {
+  font-weight: 600;
+  font-size: 0.83rem;
+}
+.close {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: 2rem;
+}
+.close ul {
+  margin-top: 1rem;
+  color: var(--green);
+  font-size: 0.89rem;
+}
+.close li {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  align-items: center;
+}
+.close .offer {
+  padding: 1.6rem;
+  background: #e8eee0;
+  border-radius: 10px;
+  margin: 0;
+}
+.close .cta {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .hero,
+  .benefits,
+  .quotes,
+  .close {
+    grid-template-columns: 1fr;
+  }
+  .hero {
+    gap: 1.65rem;
+  }
+  .hero h1 {
+    font-size: clamp(3.15rem, 10.8vw, 4.4rem);
+  }
+  .heroCopy,
+  .frame {
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+  }
+  .close {
+    gap: 1.35rem;
+  }
+}
+@media (max-width: 430px) {
+  .hero .cta {
+    width: 100%;
+  }
+  .hero {
+    padding-top: 1.8rem;
+  }
+}

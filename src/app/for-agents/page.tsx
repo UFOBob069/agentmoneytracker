@@ -1,49 +1,125 @@
-import Image from "next/image";
-import Link from "next/link";
+import { Check, Route, ReceiptText, Wallet } from "lucide-react";
+import DashboardDemo from "../../components/DashboardDemo";
+import { testimonials } from "../../lib/testimonials";
+import TrialOffer from "./TrialOffer";
+import ClosingExample from "./ClosingExample";
+import styles from "./landing.module.css";
+
 export const metadata = {
-  title: "Expense and commission planning for real estate agents",
+  title: "Know your take-home commission | Agent Money Tracker",
   description:
-    "Follow a closing from commission estimate to a plan for the bills before your next deal.",
+    "See how much of your next closing you can spend after your brokerage split, fees and tax reserve. Track real estate income, expenses and mileage with a 30-day free trial.",
   alternates: { canonical: "/for-agents" },
 };
+
+const benefits = [
+  {
+    Icon: Wallet,
+    title: "Know what you can pay yourself.",
+    copy: "Enter your brokerage split, cap and royalty. See the dollars left after fees and your tax reserve before you move money out of your business account.",
+  },
+  {
+    Icon: ReceiptText,
+    title: "See what each deal really cost.",
+    copy: "Put photography, signs and staging against the deal they belong to. Keep the receipt with the expense while you still have it.",
+  },
+  {
+    Icon: Route,
+    title: "Close the books between closings.",
+    copy: "Log the miles from your last showing, check upcoming bills against your next closing, and export your records for your accountant.",
+  },
+];
+
 export default function Agents() {
   return (
-    <main className="tool-panel">
-      <h1>A closing is a payday. It also funds the next one.</h1>
-      <p>
-        Start with the amount on your closing statement. Separate your brokerage
-        share, transaction fees, and estimated tax reserve to see what you can
-        plan with.
-      </p>
-      <Image
-        src="/park-avenue.webp"
-        width={768}
-        height={512}
-        alt="Illustration of a craftsman house with a front porch"
-        className="agent-illustration"
-      />
-      <h2>Before the closing</h2>
-      <p>
-        Model a deal at your own split. If you’re approaching a brokerage cap,
-        enter the amount remaining to see how this check changes.
-      </p>
-      <Link className="text-action" href="/commission-calculator">
-        Calculate my take-home
-      </Link>
-      <h2 className="mt-8">Between closings</h2>
-      <p>
-        Log your marketing, software, and other expenses as you go. Use your
-        next expected closing date to compare upcoming bills with available
-        cash. Keep business miles separate from cash spending.
-      </p>
-      <Link className="text-action" href="/agent-expense-worksheet">
-        Open the expense worksheet →
-      </Link>
-      <div className="actions">
-        <Link className="action" href="/signup">
-          Start my free trial
-        </Link>
+    <main className={styles.page}>
+      <section className={styles.hero} aria-labelledby="agent-headline">
+        <div className={styles.heroCopy}>
+          <p className={styles.kicker}>
+            Commission &amp; expense tracking for real estate agents
+          </p>
+          <h1 id="agent-headline">
+            How much of your next closing <em>is yours to keep?</em>
+          </h1>
+          <p className={styles.lead}>
+            A $12,000 commission can leave you with $6,975 to spend. See where
+            the rest goes, what to set aside for taxes, and what’s safe to pay
+            yourself.
+          </p>
+          <TrialOffer placement="hero" />
+        </div>
+        <ClosingExample />
+      </section>
+
+      <section className={styles.story} aria-labelledby="workflow-heading">
+        <div className={styles.sectionInner}>
+          <p className={styles.kicker}>From the closing table to tax time</p>
+          <h2 id="workflow-heading">
+            One place for the money side of being an agent.
+          </h2>
+          <div className={styles.benefits}>
+            {benefits.map(({ Icon, title, copy }) => (
+              <article key={title}>
+                <Icon aria-hidden="true" size={26} strokeWidth={1.6} />
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className={styles.film}>
+        <DashboardDemo calculatorHref="#closing-example" />
       </div>
+
+      <section className={styles.proof} aria-labelledby="proof-heading">
+        <div className={styles.sectionInner}>
+          <p className={styles.kicker}>Agent testimonials</p>
+          <h2 id="proof-heading">In agents’ own words.</h2>
+          <div className={styles.quotes}>
+            {testimonials.slice(0, 2).map(({ name, role, quote }) => (
+              <figure key={name}>
+                <span aria-label="5 out of 5 stars" role="img">
+                  ★★★★★
+                </span>
+                <blockquote>“{quote}”</blockquote>
+                <figcaption>
+                  {name} · {role}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.close} aria-labelledby="offer-heading">
+        <div>
+          <p className={styles.kicker}>Your first 30 days</p>
+          <h2 id="offer-heading">
+            Bring one closing.
+            <br />
+            See your real numbers.
+          </h2>
+          <p>
+            Start with your last commission statement. Enter your split and
+            fees, then see how much of that check you can put toward the month
+            ahead.
+          </p>
+          <ul>
+            {[
+              "Full access on either plan",
+              "Cancel in Settings before renewal",
+            ].map((item) => (
+              <li key={item}>
+                <Check size={17} aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <TrialOffer placement="closing" />
+      </section>
     </main>
   );
 }
