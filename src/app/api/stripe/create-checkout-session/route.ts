@@ -81,6 +81,15 @@ export async function POST(request: NextRequest) {
         : STRIPE_CONFIG.MONTHLY_PRICE_ID;
     const metadata = {
       userId: uid,
+      // Existing subscribers and non-production checkouts are not new acquisitions.
+      adsAcquisition:
+        subscriptions.data.length === 0 &&
+        [
+          "https://www.agentmoneytracker.com",
+          "https://agentmoneytracker.com",
+        ].includes(origin)
+          ? "v1"
+          : "",
       planType,
       visitor:
         typeof visitor === "string" && /^[a-f0-9-]{36}$/.test(visitor)
@@ -94,6 +103,7 @@ export async function POST(request: NextRequest) {
       if (
         old.status === "open" &&
         old.metadata?.planType === planType &&
+        (old.metadata?.adsAcquisition || "") === metadata.adsAcquisition &&
         old.success_url === success &&
         old.url &&
         (old.metadata?.couponCode || "") === (couponCode || "")
