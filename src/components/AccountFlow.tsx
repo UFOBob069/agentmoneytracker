@@ -16,9 +16,17 @@ import {
 import { auth } from "../firebase";
 import { useSubscription } from "../hooks/useSubscription";
 import { plans, returnPath, track, type Plan } from "../lib/offer";
-export default function AccountFlow({ signup = false }: { signup?: boolean }) {
+export default function AccountFlow({
+  signup = false,
+  partnerOffer = false,
+}: {
+  signup?: boolean;
+  partnerOffer?: boolean;
+}) {
   const { user, active, loading, error: accessError } = useSubscription();
   const router = useRouter();
+  const [bonus, setBonus] = useState(partnerOffer);
+  const trialDays = bonus ? 60 : 30;
   const [plan, setPlan] = useState<Plan>("monthly"),
     [next, setNext] = useState("/dashboard"),
     [ready, setReady] = useState(false);
@@ -90,11 +98,18 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
         },
         body: JSON.stringify({
           planType: plan,
+          expectBonus: bonus,
           next,
           visitor,
         }),
       });
       const data = await res.json();
+      if (data.bonusUnavailable) {
+        setBonus(false);
+        throw Error(
+          "This account is ineligible for the referral extension. Review the standard trial before continuing.",
+        );
+      }
       if (!res.ok)
         throw Error(data.error || "Checkout is unavailable. Please retry.");
       if (new URL(data.url, location.origin).hostname === "checkout.stripe.com")
@@ -106,12 +121,12 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
     }
   }
   const offer = plans[plan];
-  const trialAction = "Start my 30-day free trial →";
+  const trialAction = `Start my ${trialDays}-day free trial →`;
   const checkoutNote = signup && (
     <p className={styles.checkoutNote}>
       Next, confirm your card in Stripe. <strong>$0 today.</strong> Then{" "}
-      {offer.price}/{offer.period} after 30 days. Cancel in Settings before
-      renewal.
+      {offer.price}/{offer.period} after {trialDays} days. Cancel in Settings
+      before renewal.
     </p>
   );
   const signinLink =
@@ -152,7 +167,15 @@ export default function AccountFlow({ signup = false }: { signup?: boolean }) {
       )}
       <div className={signup ? "auth-panel " + styles.formPanel : undefined}>
         <p className="eyebrow">Agent Money Tracker</p>
-        <h1>{signup ? "Start your 30-day trial" : "Welcome back."}</h1>
+        <h1>
+          {signup ? `Start your ${trialDays}-day trial` : "Welcome back."}
+        </h1>
+        {signup && bonus && (
+          <p className="notice">
+            Closing Circle invitation · Eligible new subscribers get an extra 30
+            days free.
+          </p>
+        )}
         {signup && next.startsWith("/deals?estimate=") && (
           <p className="notice">
             Your closing estimate is ready. Continue to open it in Deals with

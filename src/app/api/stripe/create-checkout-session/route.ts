@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkoutReferral } from "@/lib/closingCircle";
 import { randomUUID } from "node:crypto";
 import { adminDb } from "../../../../lib/firebaseAdmin";
 import { stripe, STRIPE_CONFIG } from "../../../../lib/stripe";
@@ -12,7 +13,8 @@ export async function POST(request: NextRequest) {
       { error: "Please sign in again." },
       { status: 401 },
     );
-  const { planType, next, visitor, couponCode } = await request.json();
+  const { planType, next, visitor, couponCode, expectBonus } =
+    await request.json();
   if (!["monthly", "yearly"].includes(planType))
     return NextResponse.json(
       { error: "Choose a billing cycle." },
@@ -79,7 +81,19 @@ export async function POST(request: NextRequest) {
       planType === "yearly"
         ? STRIPE_CONFIG.YEARLY_PRICE_ID
         : STRIPE_CONFIG.MONTHLY_PRICE_ID;
+    const referral = await checkoutReferral(
+      uid,
+      identity.email || "",
+      request.cookies.get("amt_circle")?.value,
+      subscriptions.data.length === 0,
+      /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || ""),
+    );
+    if (expectBonus && !referral.bonus)
+      return NextResponse.json({ bonusUnavailable: true }, { status: 409 });
+    const trialDays = referral.bonus ? 60 : 30;
     const metadata = {
+      partnerCode: referral.code,
+      trialDays: String(trialDays),
       userId: uid,
       // Existing subscribers and non-production checkouts are not new acquisitions.
       adsAcquisition:
@@ -104,6 +118,8 @@ export async function POST(request: NextRequest) {
         old.status === "open" &&
         old.metadata?.planType === planType &&
         (old.metadata?.adsAcquisition || "") === metadata.adsAcquisition &&
+        (old.metadata?.partnerCode || "") === referral.code &&
+        (old.metadata?.trialDays || "30") === String(trialDays) &&
         old.success_url === success &&
         old.url &&
         (old.metadata?.couponCode || "") === (couponCode || "")
@@ -127,7 +143,7 @@ export async function POST(request: NextRequest) {
         ...(couponCode
           ? { discounts: [{ coupon: couponCode }] }
           : { allow_promotion_codes: true }),
-        subscription_data: { trial_period_days: 30, metadata },
+        subscription_data: { trial_period_days: trialDays, metadata },
         metadata: { ...metadata, couponCode: couponCode || "" },
       },
       { idempotencyKey: owner },
