@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "./NumberField";
 import { useState } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../firebase";
@@ -205,13 +206,12 @@ export default function TaxReport({
         </label>
         <label>
           Reserve rate (%)
-          <input
-            type="number"
+          <NumberField
             min="0"
             max="100"
             step="any"
             value={rate}
-            onChange={(e) => setRate(e.target.value)}
+            onValueChange={value => setRate(value)}
           />
         </label>
       </div>

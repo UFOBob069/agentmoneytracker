@@ -3,7 +3,7 @@
   margin: clamp(20px, 5vw, 64px) auto;
   padding: 0 clamp(12px, 3.5vw, 36px);
   display: grid;
-  grid-template-columns: 0.9fr 1.15fr;
+  grid-template-columns: 1.15fr 0.9fr;
   align-items: start;
   gap: clamp(16px, 3vw, 36px);
 }
@@ -81,6 +81,7 @@
 @media (max-width: 740px) {
   .layout {
     grid-template-columns: 1fr;
+    margin-block: 12px;
     max-width: 550px;
   }
   .included {
@@ -102,4 +103,28 @@
   .included li strong {
     display: inline;
   }
+}
+
+.layout .formPanel h1, .included h2 {
+  font-family: Inter, Arial, sans-serif;
+  font-weight: 780;
+  letter-spacing: -.045em;
+}
+.included h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin-top: 0; }
+@media (max-width: 740px) {
+  .layout .formPanel { padding: 16px; }
+  .layout .formPanel h1 { font-size: clamp(1.65rem, 7vw, 2.2rem); margin: 0 0 12px; }
+  .layout .formPanel label { margin: 7px 0; gap: 2px; }
+  .layout .formPanel input { font-size: 16px; min-height: 42px; padding: 8px; }
+  .layout .formPanel .price { margin: 0 0 8px; }
+}
+
+.formPanel fieldset button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: .35em;
+  padding: .5rem;
+  font-size: .94rem;
 }

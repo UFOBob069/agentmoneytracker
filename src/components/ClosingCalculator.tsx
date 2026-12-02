@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "./NumberField";
 import { estimateClosing, calculatorDefaults } from "../lib/closingEstimate";
 import Link from "next/link";
 import { useState } from "react";
@@ -31,8 +32,7 @@ export default function ClosingCalculator() {
         {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
           <label key={k}>
             {labels[k]}
-            <input
-              type="number"
+            <NumberField
               name={k}
               required={k !== "cap"}
               min="0"
@@ -41,7 +41,7 @@ export default function ClosingCalculator() {
               }
               step="any"
               value={values[k]}
-              onChange={(e) => set({ ...values, [k]: e.target.value })}
+              onValueChange={value => set({ ...values, [k]: value })}
             />
           </label>
         ))}

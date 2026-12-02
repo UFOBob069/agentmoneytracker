@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "./NumberField";
 import { useState } from "react";
 import { addDoc, collection, Timestamp } from "firebase/firestore";
 import { db } from "../firebase";
@@ -94,22 +95,20 @@ export default function QuickSplit({
           </label>
           <label>
             Brokerage share (%)
-            <input
-              type="number"
+            <NumberField
               min="0"
               max="100"
               value={split}
-              onChange={(e) => setSplit(e.target.value)}
+              onValueChange={value => setSplit(value)}
             />
           </label>
           <label>
             Tax reserve (%)
-            <input
-              type="number"
+            <NumberField
               min="0"
               max="100"
               value={reserve}
-              onChange={(e) => setReserve(e.target.value)}
+              onValueChange={value => setReserve(value)}
             />
           </label>
         </div>
@@ -117,34 +116,31 @@ export default function QuickSplit({
         <div className="tool-fields">
           <label>
             Brokerage cap for this schedule ($)
-            <input
-              type="number"
+            <NumberField
               min="0"
               placeholder="Uncapped"
               value={cap}
-              onChange={(e) => setCap(e.target.value)}
+              onValueChange={value => setCap(value)}
             />
           </label>
           <label>
             Royalty (%) · optional
-            <input
-              type="number"
+            <NumberField
               min="0"
               max="100"
               step="any"
               value={royalty}
-              onChange={(e) => setRoyalty(e.target.value)}
+              onValueChange={value => setRoyalty(value)}
             />
           </label>
           {Number(royalty) > 0 && (
             <label>
               Royalty cap ($)
-              <input
-                type="number"
+              <NumberField
                 min="0.01"
                 step=".01"
                 value={royaltyCap}
-                onChange={(e) => setRoyaltyCap(e.target.value)}
+                onValueChange={value => setRoyaltyCap(value)}
               />
             </label>
           )}

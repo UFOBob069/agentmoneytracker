@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "./NumberField";
 import { useEffect, useState } from "react";
 import {
   doc,
@@ -126,27 +127,25 @@ export default function Pipeline({
           </label>
           <label>
             Expected sale price ($)
-            <input
+            <NumberField
               required
-              type="number"
               step=".01"
               min=".01"
               value={draft.totalDealAmount}
-              onChange={(e) =>
-                setDraft({ ...draft, totalDealAmount: e.target.value })
+              onValueChange={value =>
+                setDraft({ ...draft, totalDealAmount: value })
               }
             />
           </label>
           <label>
             Your commission (%)
-            <input
-              type="number"
+            <NumberField
               min="0"
               max="100"
               step="any"
               value={draft.commissionPercent}
-              onChange={(e) =>
-                setDraft({ ...draft, commissionPercent: e.target.value })
+              onValueChange={value =>
+                setDraft({ ...draft, commissionPercent: value })
               }
             />
           </label>

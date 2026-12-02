@@ -22,7 +22,9 @@ export function parseEstimate(input: unknown): ClosingEstimate | null {
       continue;
     }
     if (typeof raw !== "string" || !raw.trim() || raw.length > 32) return null;
-    const n = Number(raw);
+    // Native form posts carry the displayed grouping, including when JavaScript is off.
+    if (raw.includes(",") && !/^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(raw)) return null;
+    const n = Number(raw.replace(/,/g, ""));
     if (
       !Number.isFinite(n) ||
       n < 0 ||

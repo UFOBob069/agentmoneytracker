@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "../../components/NumberField";
 import { Banknote, Calculator, ClipboardList, Plus, Target, TrendingUp, Wallet } from "lucide-react";
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState, useRef } from "react";
@@ -800,11 +801,10 @@ export default function DealsPage() {
             
             <div>
               <label className="block text-sm font-semibold text-ink mb-2">Property sale price ($)</label>
-              <input 
-                type="number" 
+              <NumberField
                 name="totalDealAmount" 
                 value={form.totalDealAmount} 
-                onChange={handleChange} 
+                onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                 step="0.01" 
                 min="0" 
                 className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -814,11 +814,10 @@ export default function DealsPage() {
             </div>
             
             {getCommissionScheduleForDate(new Date(form.closeDate+"T00:00:00"),commissionSchedules)?.commissionType !== "fixed" && <div>                  <label className="block text-sm font-semibold text-ink mb-2">Your negotiated commission (%)</label>
-                  <input
-                    type="number"
+                  <NumberField
                     name="commissionPercent"
                     value={form.commissionPercent || ""}
-                    onChange={handleChange}
+                    onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                     required step="any"
                     min="0"
                     max="100"
@@ -848,11 +847,10 @@ export default function DealsPage() {
             
             <div>
               <label className="block text-sm font-semibold text-ink mb-2">Referral Fee (optional)</label>
-              <input 
-                type="number" 
+              <NumberField
                 name="referralFee" 
                 value={form.referralFee} 
-                onChange={handleChange} 
+                onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                 step="0.01" 
                 min="0" 
                 className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -862,11 +860,10 @@ export default function DealsPage() {
             
             <div>
               <label className="block text-sm font-semibold text-ink mb-2">Transaction Fee (optional)</label>
-              <input 
-                type="number" 
+              <NumberField
                 name="transactionFee" 
                 value={form.transactionFee} 
-                onChange={handleChange} 
+                onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                 step="0.01" 
                 min="0" 
                 className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -1034,19 +1031,19 @@ export default function DealsPage() {
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Property sale price ($)</label>
-                <input type="number" name="totalDealAmount" value={editForm.totalDealAmount || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField name="totalDealAmount" value={editForm.totalDealAmount ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Commission %</label>
-                <input type="number" name="commissionPercent" value={editForm.commissionPercent || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField name="commissionPercent" value={editForm.commissionPercent ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Referral Fee</label>
-                <input type="number" name="referralFee" value={editForm.referralFee || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField name="referralFee" value={editForm.referralFee ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Transaction Fee</label>
-                <input type="number" name="transactionFee" value={editForm.transactionFee || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField name="transactionFee" value={editForm.transactionFee ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div className="flex justify-end gap-2 mt-6">
                 <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-lg bg-paper text-ink font-semibold">Cancel</button>

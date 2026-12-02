@@ -124,10 +124,23 @@ export default function AccountFlow({
   const trialAction = `Start my ${trialDays}-day free trial →`;
   const checkoutNote = signup && (
     <p className={styles.checkoutNote}>
-      Next, confirm your card in Stripe. <strong>$0 today.</strong> Then{" "}
-      {offer.price}/{offer.period} after {trialDays} days. Cancel in Settings
-      before renewal.
+      {bonus && (
+        <>Closing Circle gives eligible new subscribers 30 extra days. </>
+      )}
+      {next.startsWith("/deals?estimate=") && (
+        <>Your saved estimate will open in Deals. </>
+      )}
+      Cancel in Settings before your trial ends to avoid a charge.
     </p>
+  );
+  const googleButton = (
+    <button
+      className="secondary"
+      disabled={busy}
+      onClick={() => authenticate(true)}
+    >
+      {signup ? "Start my trial with Google" : "Continue with Google"}
+    </button>
   );
   const signinLink =
     "/signin?next=" +
@@ -136,52 +149,11 @@ export default function AccountFlow({
     );
   return (
     <main className={signup ? styles.layout : "auth-panel"}>
-      {signup && (
-        <aside className={styles.included} aria-labelledby="trial-includes">
-          <p className="eyebrow">Included with either plan</p>
-          <h2 id="trial-includes">Put your next closing on the books.</h2>
-          <ul>
-            <li>
-              <Check aria-hidden="true" />
-              <span>
-                <strong>See your take-home.</strong> Apply your split, cap,
-                fees, and tax reserve to a real deal.
-              </span>
-            </li>
-            <li>
-              <Check aria-hidden="true" />
-              <span>
-                <strong>Keep the paperwork together.</strong> Save receipts, log
-                business miles, and export your records.
-              </span>
-            </li>
-            <li>
-              <Check aria-hidden="true" />
-              <span>
-                <strong>Plan for the gap between checks.</strong> See which
-                bills come due before your next closing.
-              </span>
-            </li>
-          </ul>
-        </aside>
-      )}
       <div className={signup ? "auth-panel " + styles.formPanel : undefined}>
-        <p className="eyebrow">Agent Money Tracker</p>
+        {!signup && <p className="eyebrow">Agent Money Tracker</p>}
         <h1>
           {signup ? `Start your ${trialDays}-day trial` : "Welcome back."}
         </h1>
-        {signup && bonus && (
-          <p className="notice">
-            Closing Circle invitation · Eligible new subscribers get an extra 30
-            days free.
-          </p>
-        )}
-        {signup && next.startsWith("/deals?estimate=") && (
-          <p className="notice">
-            Your closing estimate is ready. Continue to open it in Deals with
-            your split, fees, and tax reserve filled in.
-          </p>
-        )}
         {signup && (
           <>
             <fieldset>
@@ -195,14 +167,15 @@ export default function AccountFlow({
                     aria-pressed={plan === id}
                     onClick={() => setPlan(id)}
                   >
-                    {plans[id].label} · {plans[id].price}
+                    <span>{plans[id].label}</span>{" "}
+                    <span>{plans[id].price}</span>
                   </button>
                 ))}
               </div>
             </fieldset>
             <p className={styles.price}>
-              <strong>$0 today.</strong> Card required. Then {offer.price}/
-              {offer.period}.
+              <strong>$0 today.</strong> Card required. After {trialDays} days,{" "}
+              {offer.price}/{offer.period}.
               {plan === "yearly" &&
                 " Nearly 2 months free with annual billing."}
             </p>
@@ -212,13 +185,7 @@ export default function AccountFlow({
           <p role="status">Checking your account…</p>
         ) : !user ? (
           <>
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => authenticate(true)}
-            >
-              {signup ? "Start my trial with Google" : "Continue with Google"}
-            </button>
+            {!signup && googleButton}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -246,18 +213,12 @@ export default function AccountFlow({
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </label>
-              {signup && (
-                <p className={styles.finalClose}>
-                  {next.startsWith("/deals?estimate=")
-                    ? "Start your trial to open your saved closing."
-                    : "Start with one deal. See what you’ll take home."}
-                </p>
-              )}
               <button className="primary" disabled={busy}>
                 {busy ? "Please wait…" : signup ? trialAction : "Sign in"}
               </button>
               {checkoutNote}
             </form>
+            {signup && googleButton}
             {!signup && (
               <button
                 className="text-action"
@@ -328,6 +289,24 @@ export default function AccountFlow({
           </p>
         )}
       </div>
+      {signup && (
+        <aside className={styles.included} aria-labelledby="trial-includes">
+          <h2 id="trial-includes">Inside your trial</h2>
+          <ul>
+            <li>
+              <Check aria-hidden="true" />
+              Take-home pay for each closing
+            </li>
+            <li>
+              <Check aria-hidden="true" />
+              Expenses, receipts, and mileage in one place
+            </li>
+            <li>
+              <Check aria-hidden="true" />A cash plan between commission checks
+            </li>
+          </ul>
+        </aside>
+      )}
     </main>
   );
 }

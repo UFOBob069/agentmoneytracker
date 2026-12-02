@@ -17,6 +17,7 @@ function load(file, dependencies = {}) {
   const result = {};
   const localRequire = (id) => {
     if (id in dependencies) return dependencies[id];
+    if (id === "./NumberField") return load("src/components/NumberField.tsx");
     if (id.startsWith(".")) throw Error("Missing fixture: " + id);
     return require(id);
   };
@@ -767,4 +768,14 @@ test("Meta queues fresh Stripe-confirmed acquisitions independently from Google 
     delete global.window;
     delete global.localStorage;
   }
+});
+
+
+test("native calculator form submissions preserve grouped dollars and cents", () => {
+  const { parseEstimate, calculatorDefaults } = load("src/lib/closingEstimate.ts", {
+    "./commission": { percentageClosing },
+  });
+  const submitted = { ...calculatorDefaults, price: "1,525,000.75", fees: "1,250.50", cap: "" };
+  assert.deepEqual(parseEstimate(submitted), { ...submitted, price: "1525000.75", fees: "1250.5" });
+  assert.equal(parseEstimate({ ...submitted, price: "52,50" }), null);
 });
