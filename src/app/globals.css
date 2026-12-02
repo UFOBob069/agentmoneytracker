@@ -5,13 +5,8 @@
   font-weight: 100 900;
   font-display: swap;
 }
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif.ttf") format("truetype");
-  font-weight: 400;
-  font-display: swap;
-}
 :root {
+  --font-site: Inter, Arial, sans-serif;
   --ink: #172f26;
   --green: #124e39;
   --paper: #fbfaf5;
@@ -26,7 +21,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--paper);
-  font-family: Inter, Arial, sans-serif;
+  font-family: var(--font-site);
 }
 button,
 a,
@@ -82,7 +77,7 @@ a {
   width: 32px;
   height: 34px;
   border-radius: 8px 8px 3px 3px;
-  font: italic bold 26px Georgia;
+  font: 700 26px var(--font-site);
 }
 .nav-links {
   gap: 22px;
@@ -138,8 +133,8 @@ a {
 .editorial h2,
 .auth-panel h1,
 .tool-panel h1 {
-  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-  font-weight: 400;
+  font-family: var(--font-site);
+  font-weight: 730;
   letter-spacing: -0.045em;
   line-height: 1.04;
 }
@@ -209,9 +204,7 @@ a {
   padding-top: 18px;
 }
 .statement-total strong {
-  font:
-    38px "Instrument Serif",
-    Georgia;
+  font: 720 38px/1.15 var(--font-site);
   color: #e2f4aa;
 }
 .band {
@@ -238,9 +231,7 @@ a {
 .features h3,
 .plan h3,
 .tool-panel h2 {
-  font:
-    28px "Instrument Serif",
-    Georgia;
+  font: 720 28px/1.15 var(--font-site);
   margin: 0 0 10px;
 }
 .features p,
@@ -349,10 +340,10 @@ a {
   color: #8a251d;
 }
 .brand-app main h1 {
-  font-family: "Instrument Serif", Georgia, serif;
+  font-family: var(--font-site);
   color: var(--ink);
   letter-spacing: -0.04em;
-  font-weight: 500;
+  font-weight: 760;
 }
 .brand-app main table {
   font-variant-numeric: tabular-nums;
@@ -508,10 +499,7 @@ a {
   margin-bottom: 30px;
 }
 .workspace-heading h1 {
-  font:
-    400 clamp(42px, 5vw, 64px)/1.03 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(42px, 5vw, 64px)/1.03 var(--font-site);
   letter-spacing: -0.045em;
 }
 .workspace-heading p {
@@ -549,17 +537,11 @@ a {
 }
 .workspace-metric dd {
   margin: 8px 0 0;
-  font:
-    400 clamp(25px, 2.6vw, 40px)/1.12 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(25px, 2.6vw, 40px)/1.12 var(--font-site);
   overflow-wrap: anywhere;
 }
 .workspace-metric dd.metric-detail {
-  font:
-    400 12px/1.5 Inter,
-    Arial,
-    sans-serif;
+  font: 400 12px/1.5 var(--font-site);
   margin-top: 4px;
   color: #c9d7c8;
 }
@@ -576,10 +558,7 @@ a {
 }
 .workspace-panel h2,
 .workspace .tool-panel h2 {
-  font:
-    400 clamp(24px, 2.4vw, 32px)/1.14 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(24px, 2.4vw, 32px)/1.14 var(--font-site);
   letter-spacing: -0.025em;
 }
 .workspace .tool-panel {
@@ -687,17 +666,17 @@ a {
 .showcase .workspace-panel {padding:clamp(1rem,3vw,2.5rem)}
 .showcase .workspace-metrics {margin:1.25rem 0}
 .calculator-layout {display:grid;grid-template-columns:minmax(0, .8fr) minmax(0,1.2fr);gap:clamp(2rem,7vw,6rem);align-items:start}
-.trust {max-width:55rem}.trust h1,.trust h2,.showcase h2,.calculator-layout h2 {font-family:Georgia,serif;line-height:1.12;margin:.6em 0;font-size:clamp(1.8rem,4vw,3rem)}
+.trust {max-width:55rem}.trust h1,.trust h2,.showcase h2,.calculator-layout h2 {font-family:var(--font-site);line-height:1.12;margin:.6em 0;font-size:clamp(1.8rem,4vw,3rem)}
 .trust p {line-height:1.65;margin:.5rem 0 1rem}.trust details {border-bottom:1px solid #d4d8ce;padding:1rem 0}.trust summary {cursor:pointer;font-weight:650}.trust a,.notice a{text-decoration:underline}
 .foot {flex-wrap:wrap;gap:1rem}.legal section {margin-block:2rem}.legal h2{font-size:1.4rem}
 @media(max-width:740px){.calculator-layout{grid-template-columns:1fr}}
-.ledger-line{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid #ddd}.workspace-panel summary{cursor:pointer;font-weight:650}.workspace-panel details,.workspace-panel .tool-fields{margin-block:1rem}.workspace-panel h2{font-weight:650;font-size:1.35rem}.showcase .workspace-panel h2{font-family:Georgia,serif;font-size:clamp(1.8rem,4vw,3rem)}
+.ledger-line{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid #ddd}.workspace-panel summary{cursor:pointer;font-weight:650}.workspace-panel details,.workspace-panel .tool-fields{margin-block:1rem}.workspace-panel h2{font-weight:650;font-size:1.35rem}.showcase .workspace-panel h2{font-family:var(--font-site);font-size:clamp(1.8rem,4vw,3rem)}
 
 .agent-quotes{padding-block:clamp(2.75rem,6vw,5rem)}
-.agent-quotes h2{font:400 clamp(2.1rem,4.2vw,3.6rem)/1.08 Georgia,serif;letter-spacing:-.04em;margin:.4rem 0 1.65rem}
+.agent-quotes h2{font: 730 clamp(2.1rem,4.2vw,3.6rem)/1.08 var(--font-site);letter-spacing:-.04em;margin:.4rem 0 1.65rem}
 .quote-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.4rem,3.5vw,3.2rem)}
 .quote-grid figure{border-top:2px solid #24523d;padding-top:1.2rem;display:flex;flex-direction:column;gap:1.15rem;margin:0}
-.quote-grid blockquote{margin:0;font:400 clamp(1.18rem,2vw,1.55rem)/1.42 Georgia,serif;color:#1c3c2e}
+.quote-grid blockquote{margin:0;font: 400 clamp(1.18rem,2vw,1.55rem)/1.42 var(--font-site);color:#1c3c2e}
 .quote-grid figcaption{margin-top:auto;line-height:1.45}.quote-grid figcaption span{display:block;color:#4b6052;font-size:.875rem}
 @media(max-width:720px){.quote-grid{grid-template-columns:1fr}.quote-grid figure{gap:.65rem}}
 
@@ -814,7 +793,7 @@ html:has(.home-header) {scroll-padding-top: 113px}
 .billing-card-head h3 {font-size:1.22rem; font-weight:700}
 .annual-deal {display:inline-flex; background:#164b33; color:#efffc8; border-radius:999px; padding:.4rem .75rem; font-size:.89rem; font-weight:750; line-height:1.3}
 .billing-price {margin:.65rem 0 .95rem; color:#43584b; font-size:.95rem}
-.billing-price strong {color:var(--ink); font:400 clamp(3rem,6vw,4rem)/1.1 "Instrument Serif",Georgia,serif; letter-spacing:-.035em; font-variant-numeric:lining-nums}
+.billing-price strong {color:var(--ink); font: 730 clamp(3rem,6vw,4rem)/1.1 var(--font-site); letter-spacing:-.035em; font-variant-numeric:lining-nums}
 .billing-comparison {border-top:1px solid #cad8c5; padding:1rem 0 1.4rem; margin-bottom:auto; line-height:1.5}
 .billing-comparison p {margin-top:.2rem; font-size:.9rem; color:#48604e}
 .billing-card .action {gap:.65rem}
@@ -850,7 +829,7 @@ html:has(.home-header) {scroll-padding-top: 113px}
   max-width: 35ch;
 }
 .editorial .hero-copy h1 {
-  font: 820 clamp(2.65rem, 5.25vw, 4.8rem)/1.01 Inter, Arial, sans-serif;
+  font: 820 clamp(2.65rem, 5.25vw, 4.8rem)/1.01 var(--font-site);
   letter-spacing: -.065em;
   text-wrap: balance;
   margin: .85rem 0;

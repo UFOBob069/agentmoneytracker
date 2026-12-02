@@ -10,9 +10,9 @@
   margin-bottom: 1.35rem;
 }
 .section .intro h2 {
-  font-family: Georgia, serif;
+  font-family: var(--font-site);
   letter-spacing: -0.045em;
-  font-weight: 400;
+  font-weight: 730;
   margin: 0.35rem 0 0;
   font-size: clamp(2.25rem, 4.5vw, 4rem);
   line-height: 1.04;

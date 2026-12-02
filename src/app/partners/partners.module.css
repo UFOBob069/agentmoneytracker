@@ -11,9 +11,7 @@
   align-items: center;
 }
 .hero h1 {
-  font:
-    normal clamp(56px, 8vw, 100px)/1 Georgia,
-    serif;
+  font: 730 clamp(56px, 8vw, 100px)/1 var(--font-site);
   letter-spacing: -0.065em;
   margin: 14px 0 20px;
 }
@@ -48,13 +46,11 @@
 }
 .statement strong {
   color: #f0d898;
-  font:
-    normal clamp(27px, 4vw, 41px)/1.1 Georgia,
-    serif;
+  font: 730 clamp(27px, 4vw, 41px)/1.1 var(--font-site);
   white-space: nowrap;
 }
 .statement small {
-  font: normal 14px system-ui;
+  font: 400 14px var(--font-site);
 }
 .statement p {
   font-size: 13px;
@@ -76,9 +72,7 @@
 }
 .details h2,
 .desk h2 {
-  font:
-    normal 32px/1.16 Georgia,
-    serif;
+  font: 730 32px/1.16 var(--font-site);
   letter-spacing: -0.04em;
 }
 .details p,
