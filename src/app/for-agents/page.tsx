@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Check, Route, ReceiptText, Wallet } from "lucide-react";
 import DashboardDemo from "../../components/DashboardDemo";
 import { customerDealCount, testimonials } from "../../lib/testimonials";
@@ -121,6 +122,13 @@ export default function Agents() {
         </div>
         <TrialOffer placement="closing" />
       </section>
+      <aside className={styles.partnerNote} aria-label="Closing Circle referral program">
+        <p>
+          Know an agent who could use this?{" "}
+          <Link href="/partners">Earn 15% with Closing Circle</Link>{" "}
+          on every subscription payment they make.
+        </p>
+      </aside>
     </main>
   );
 }
