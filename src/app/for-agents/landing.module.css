@@ -4,6 +4,7 @@
 .hero,
 .sectionInner,
 .film,
+.partnerNote,
 .close {
   width: min(1150px, 100%);
   margin-inline: auto;
@@ -254,6 +255,22 @@
 }
 .close .cta {
   width: 100%;
+}
+.partnerNote {
+  padding-bottom: 2rem;
+  color: var(--muted);
+  font-size: .94rem;
+  line-height: 1.6;
+}
+.partnerNote p {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.partnerNote a {
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 @media (max-width: 760px) {
   .hero,

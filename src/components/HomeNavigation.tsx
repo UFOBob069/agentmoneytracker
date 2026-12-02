@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 const sections = [
@@ -15,7 +14,7 @@ const sections = [
 
 export default function HomeNavigation() {
   const mobileMenu = useRef<HTMLDetailsElement>(null);
-  const nav = useRef<HTMLDivElement>(null);
+  const nav = useRef<HTMLElement>(null);
   const [active, setActive] = useState("overview");
 
   useEffect(() => {
@@ -55,67 +54,60 @@ export default function HomeNavigation() {
     };
   }, []);
   return (
-    <div ref={nav} className="home-sections">
+    <nav ref={nav} className="home-sections" aria-label="On this page">
       <div className="wrapper section-nav-inner">
-        <nav className="section-jumps" aria-label="On this page">
-          <span className="section-nav-label" aria-hidden="true">
-            On this page
-          </span>
-          <div className="section-links">
+        <span className="section-nav-label" aria-hidden="true">
+          On this page
+        </span>
+        <div className="section-links">
+          {sections.map(({ id, label }) => (
+            <a
+              key={id}
+              href={"#" + id}
+              aria-current={active === id ? "location" : undefined}
+            >
+              {label}
+            </a>
+          ))}
+        </div>
+        <details
+          ref={mobileMenu}
+          className="section-picker"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              event.currentTarget.open = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }
+          }}
+        >
+          <summary
+            aria-label={
+              "Jump to section. Current section: " +
+              sections.find((s) => s.id === active)?.label
+            }
+          >
+            {sections.find((s) => s.id === active)?.label}
+          </summary>
+          <div className="mobile-section-links">
             {sections.map(({ id, label }) => (
               <a
                 key={id}
                 href={"#" + id}
                 aria-current={active === id ? "location" : undefined}
+                onClick={() => {
+                  if (mobileMenu.current) mobileMenu.current.open = false;
+                }}
               >
                 {label}
               </a>
             ))}
           </div>
-          <details
-            ref={mobileMenu}
-            className="section-picker"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget))
-                event.currentTarget.open = false;
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.currentTarget.open = false;
-                event.currentTarget.querySelector("summary")?.focus();
-              }
-            }}
-          >
-            <summary
-              aria-label={
-                "Jump to section. Current section: " +
-                sections.find((s) => s.id === active)?.label
-              }
-            >
-              {sections.find((s) => s.id === active)?.label}
-            </summary>
-            <div className="mobile-section-links">
-              {sections.map(({ id, label }) => (
-                <a
-                  key={id}
-                  href={"#" + id}
-                  aria-current={active === id ? "location" : undefined}
-                  onClick={() => {
-                    if (mobileMenu.current) mobileMenu.current.open = false;
-                  }}
-                >
-                  {label}
-                </a>
-              ))}
-            </div>
-          </details>
-        </nav>
-        <Link href="/partners" className="header-partner">
-          <span className="partner-full">Earn 15% with Closing Circle</span>
-          <span className="partner-short">Earn 15% as a partner</span>
-          <span aria-hidden="true">→</span>
-        </Link>
+        </details>
       </div>
-    </div>
+    </nav>
   );
 }
