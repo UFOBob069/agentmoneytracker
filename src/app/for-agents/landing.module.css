@@ -25,10 +25,7 @@
   color: var(--green);
 }
 .hero h1 {
-  font:
-    400 clamp(3.5rem, 5.8vw, 5.7rem)/0.98 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(3.5rem, 5.8vw, 5.7rem)/0.98 var(--font-site);
   margin: 0.22em 0 0.27em;
   text-wrap: balance;
 }
@@ -93,10 +90,7 @@
   gap: 0.5rem;
 }
 .receiptHead h2 {
-  font:
-    400 clamp(2.1rem, 3.2vw, 3rem)/1.03 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(2.1rem, 3.2vw, 3rem)/1.03 var(--font-site);
   margin: 0.12em 0;
 }
 .house {
@@ -167,10 +161,7 @@
 }
 .net strong {
   color: var(--green);
-  font:
-    400 clamp(2rem, 3vw, 3rem)/1 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(2rem, 3vw, 3rem)/1 var(--font-site);
 }
 .story,
 .proof {
@@ -187,10 +178,7 @@
 .sectionInner h2,
 .close h2 {
   max-width: 24ch;
-  font:
-    400 clamp(2.25rem, 4vw, 3.8rem)/1.03 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 730 clamp(2.25rem, 4vw, 3.8rem)/1.03 var(--font-site);
   letter-spacing: -0.035em;
   margin: 0.2em 0 0.55em;
 }
@@ -234,10 +222,7 @@
   letter-spacing: 0.1em;
 }
 .quotes blockquote {
-  font:
-    400 clamp(1.45rem, 2.6vw, 2rem)/1.18 "Instrument Serif",
-    Georgia,
-    serif;
+  font: 400 clamp(1.45rem, 2.6vw, 2rem)/1.18 var(--font-site);
   margin: 0.45rem 0 0.8rem;
 }
 .quotes figcaption {
