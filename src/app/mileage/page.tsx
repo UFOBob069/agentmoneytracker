@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "../../components/NumberField";
 import { Banknote, ChartColumn, ClipboardList, Gauge, Plus } from "lucide-react";
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import DealPicker from "../../components/DealPicker";
@@ -474,14 +475,13 @@ export default function MileagePage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-sm font-semibold text-ink mb-2">Start Odometer</label>
-                    <input 
-                      type="number" 
+                    <NumberField
                       name="odometerStart" 
                       value={form.odometerStart} 
-                      onChange={handleChange} 
+                      onValueChange={(value, name) => { setCalculatedMiles(null); setForm(previous => ({ ...previous, [name]: value })); }}
                       className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                       required={trackingMethod === 'odometer'}
-                      placeholder="e.g., 12345"
+                      placeholder="e.g., 12,345"
                       step="0.1"
                       min="0"
                     />
@@ -490,14 +490,13 @@ export default function MileagePage() {
                   
                   <div>
                     <label className="block text-sm font-semibold text-ink mb-2">End Odometer</label>
-                    <input 
-                      type="number" 
+                    <NumberField
                       name="odometerEnd" 
                       value={form.odometerEnd} 
-                      onChange={handleChange} 
+                      onValueChange={(value, name) => { setCalculatedMiles(null); setForm(previous => ({ ...previous, [name]: value })); }}
                       className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                       required={trackingMethod === 'odometer'}
-                      placeholder="e.g., 12450"
+                      placeholder="e.g., 12,450"
                       step="0.1"
                       min="0"
                     />
@@ -523,11 +522,10 @@ export default function MileagePage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Cost per Mile</label>
-                  <input 
-                    type="number" 
+                  <NumberField
                     name="costPerMile" 
                     value={form.costPerMile} 
-                    onChange={handleChange} 
+                    onValueChange={(value, name) => { dateTouched.current = true; setForm(previous => ({ ...previous, [name]: value })); }}
                     step="any"
                     min="0" 
                     className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -716,15 +714,15 @@ export default function MileagePage() {
                 )}
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Miles</label>
-                  <input type="number" min="0" step="any" name="miles" value={editForm.miles || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                  <NumberField min="0" step="any" name="miles" value={editForm.miles ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Cost per Mile</label>
-                  <input type="number" step="any" min="0" name="costPerMile" value={editForm.costPerMile ?? ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                  <NumberField step="any" min="0" name="costPerMile" value={editForm.costPerMile ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Total Cost</label>
-                  <input type="number" readOnly name="totalCost" value={(Number(editForm.costPerMile||0)*Number(editForm.miles||0)).toFixed(2)} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                  <NumberField readOnly name="totalCost" value={(Number(editForm.costPerMile||0)*Number(editForm.miles||0)).toFixed(2)} className="w-full px-4 py-3 border border-rule rounded-lg" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Deal</label>

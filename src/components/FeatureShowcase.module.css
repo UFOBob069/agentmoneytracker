@@ -192,7 +192,19 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .section .grid [data-reveal]:global(.arrived) {
+    animation: feature-appear .85s cubic-bezier(.16,.7,.24,1) backwards;
+  }
+  .section .grid figure[data-reveal]:global(.arrived) { animation-delay: .12s; }
+  .section .grid [data-reveal]:focus-within { animation: none; }
+  @keyframes feature-appear {
+    from { opacity: .08; transform: translateY(22px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
 @media (min-width: 801px) and (prefers-reduced-motion: no-preference) {
-  .grid .mileage:global(.arrived) { animation-delay: 80ms; }
-  .grid .cash:global(.arrived) { animation-delay: 160ms; }
+  .section .grid .mileage:global(.arrived) { animation-delay: 100ms; }
+  .section .grid .cash:global(.arrived) { animation-delay: 200ms; }
 }

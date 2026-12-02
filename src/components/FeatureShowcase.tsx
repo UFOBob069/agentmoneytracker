@@ -20,16 +20,15 @@ export default function FeatureShowcase() {
               <p className={styles.label}>
                 <Banknote aria-hidden="true" /> Commission &amp; caps
               </p>
-              <h3>See what hitting your cap does to your check.</h3>
+              <h3>Hit your cap. Keep more of your check.</h3>
               <p>
-                Run your next deal against your brokerage split, remaining cap,
-                fees, and tax reserve before you decide what to pay yourself.
+                See how much of your next commission goes to your brokerage.
               </p>
               <Link href="#calculator">
                 Run my own numbers <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <figure className={styles.cap}>
+            <figure data-reveal className={styles.cap}>
               <figcaption>Example · $10,000 commission</figcaption>
               <dl>
                 <div>
@@ -53,10 +52,9 @@ export default function FeatureShowcase() {
             </p>
             <h3>Know what each listing cost.</h3>
             <p>
-              Attach the photography receipt to the deal. Keep MLS dues and
-              other overhead alongside it for your accountant.
+              Save listing receipts by deal and track MLS dues alongside them.
             </p>
-            <figure className={styles.slip}>
+            <figure data-reveal className={styles.slip}>
               <figcaption>Example listing expenses</figcaption>
               <dl>
                 <div>
@@ -83,10 +81,10 @@ export default function FeatureShowcase() {
             </p>
             <h3>Keep the miles from every showing.</h3>
             <p>
-              Record the trip and its business purpose while you remember them.
-              Export your mileage log when it’s time to file.
+              Log the route and purpose of each trip. Export the miles at tax
+              time.
             </p>
-            <figure className={styles.trip}>
+            <figure data-reveal className={styles.trip}>
               <figcaption>Example showing trip</figcaption>
               <p>
                 <strong>18.4</strong> miles
@@ -103,10 +101,10 @@ export default function FeatureShowcase() {
             </p>
             <h3>See if your cash lasts until closing.</h3>
             <p>
-              Compare the bills due before your next commission with the money
-              available today.
+              Compare your balance today with the bills due before your next
+              check.
             </p>
-            <figure className={styles.forecast}>
+            <figure data-reveal className={styles.forecast}>
               <figcaption>Example cash forecast</figcaption>
               <dl>
                 <div>

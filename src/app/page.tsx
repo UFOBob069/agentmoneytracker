@@ -24,27 +24,18 @@ export default function Home() {
     <HomepageSections>
       <section id="overview" className="hero wrapper">
         <div className="hero-copy">
-          <p className="eyebrow">
-            Commission &amp; expense tracking for real estate agents.
-          </p>
-          <h1>Know what you’ll keep from your next real estate closing.</h1>
-          <p className="lead">
-            Start with gross commission income (GCI). See what your brokerage
-            split, cap and fees leave for taxes, MLS dues and the bills between
-            closings.
-          </p>
-          <div className="actions">
-            <Link href="#calculator" className="action">
-              Calculate my take-home
-            </Link>
-            <Link href="/signup" className="text-action">
-              Start my free trial
-            </Link>
+          <p className="hero-audience">Commission &amp; expense tracking for real estate agents</p>
+          <h1>Know your take-home before closing.</h1>
+          <p className="lead">See what’s left after your brokerage split, fees, and tax reserve.</p>
+          <div className="hero-offer">
+            <div className="hero-buttons">
+              <Link href="#calculator" className="action hero-calculate">Calculate my take-home</Link>
+              <Link href="/signup" className="action hero-trial">Start my free trial</Link>
+            </div>
+            <p><strong>$0 today · 30 days free · Cancel anytime</strong>
+              <span>Card required. Then $4.97/month or $49.99/year.</span>
+            </p>
           </div>
-          <p className="trial-terms">
-            <strong>$0 today · Cancel anytime.</strong> Card required for the
-            30-day trial. Then $4.97/month or $49.99/year.
-          </p>
         </div>
         <aside className="statement" aria-label="Example closing statement">
           <div className="statement-head">
@@ -203,14 +194,12 @@ export default function Home() {
       <section id="faq" className="wrapper trust">
         <p className="eyebrow">FAQ</p>
         <h2 data-reveal>Before you sign up</h2>
-        <details open>
+        <details>
           <summary>Will this work with my brokerage?</summary>
           <p>
-            If you work at eXp Realty, Keller Williams (KW), RE/MAX or an
-            independent brokerage, enter the terms in your own agreement. A
-            split is the brokerage’s share of a commission. A cap limits how
-            much you pay during a period. A royalty is a separate fee that may
-            have its own cap. Office and team agreements vary.
+            Yes. You enter your deals and brokerage terms manually. There’s no
+            automatic brokerage connection. Use your own split, cap and royalty
+            terms with eXp, Keller Williams, RE/MAX or any other brokerage.
           </p>
         </details>
         <details>

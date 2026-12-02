@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "./NumberField";
 import { useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
@@ -100,20 +101,26 @@ export default function CashPlan({
           {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
             <label key={k}>
               {fields[k]}
-              <input
-                type={k === "closing" ? "date" : "number"}
-                min={k === "closing" ? today : 0}
-                max={k === "reserve" ? 100 : undefined}
-                step={k === "closing" ? undefined : "any"}
-                onInput={
-                  k === "closing"
-                    ? (e) => update({ ...plan, closing: e.currentTarget.value })
-                    : undefined
-                }
-                required
-                value={plan[k]}
-                onChange={(e) => update({ ...plan, [k]: e.target.value })}
-              />
+              {k === "closing" ? (
+                <input
+                  type="date"
+                  min={today}
+                  required
+                  value={plan.closing}
+                  onInput={(e) =>
+                    update({ ...plan, closing: e.currentTarget.value })
+                  }
+                  onChange={(e) => update({ ...plan, closing: e.target.value })}
+                />
+              ) : (
+                <NumberField
+                  min="0"
+                  max={k === "reserve" ? 100 : undefined}
+                  required
+                  value={plan[k]}
+                  onValueChange={(value) => update({ ...plan, [k]: value })}
+                />
+              )}
             </label>
           ))}
         </div>
@@ -137,13 +144,12 @@ export default function CashPlan({
               </label>
               <label>
                 Amount ($)
-                <input
+                <NumberField
                   required
                   min="0"
                   step=".01"
-                  type="number"
                   value={b.amount}
-                  onChange={(e) => change({ amount: e.target.value })}
+                  onValueChange={(value) => change({ amount: value })}
                 />
               </label>
               <label>

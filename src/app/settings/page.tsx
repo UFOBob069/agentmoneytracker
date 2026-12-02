@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "../../components/NumberField";
 import { CalendarDays, Check, Lightbulb, SlidersHorizontal, Target, UserRound } from "lucide-react";
 import { WorkspaceHeading, WorkspaceReadError } from "../../components/Workspace";
 import Billing from "../../components/Billing";
@@ -385,27 +386,27 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Company Split %</label>
-                <input type="number" value={newSchedule.companySplitPercent} onChange={e => setNewSchedule(s => ({ ...s, companySplitPercent: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField value={newSchedule.companySplitPercent} onValueChange={value => setNewSchedule(s => ({ ...s, companySplitPercent: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Company Split Cap</label>
-                <input type="number" value={newSchedule.companySplitCap} onChange={e => setNewSchedule(s => ({ ...s, companySplitCap: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField value={newSchedule.companySplitCap} onValueChange={value => setNewSchedule(s => ({ ...s, companySplitCap: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Royalty %</label>
-                <input type="number" value={newSchedule.royaltyPercent} onChange={e => setNewSchedule(s => ({ ...s, royaltyPercent: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField value={newSchedule.royaltyPercent} onValueChange={value => setNewSchedule(s => ({ ...s, royaltyPercent: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Royalty Cap</label>
-                <input type="number" value={newSchedule.royaltyCap} onChange={e => setNewSchedule(s => ({ ...s, royaltyCap: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField value={newSchedule.royaltyCap} onValueChange={value => setNewSchedule(s => ({ ...s, royaltyCap: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Estimated Tax %</label>
-                <input type="number" value={newSchedule.estimatedTaxPercent} onChange={e => setNewSchedule(s => ({ ...s, estimatedTaxPercent: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField value={newSchedule.estimatedTaxPercent} onValueChange={value => setNewSchedule(s => ({ ...s, estimatedTaxPercent: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Fixed Commission Amount</label>
-                <input type="number" value={newSchedule.fixedCommissionAmount} onChange={e => setNewSchedule(s => ({ ...s, fixedCommissionAmount: e.target.value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
+                <NumberField value={newSchedule.fixedCommissionAmount} onValueChange={value => setNewSchedule(s => ({ ...s, fixedCommissionAmount: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div className="md:col-span-2 flex justify-end">
                 <button type="submit" disabled={loading} className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300">
@@ -644,11 +645,10 @@ export default function SettingsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Monthly Income Goal</label>
-                <input
-                  type="number"
+                <NumberField
                   name="monthlyGoal"
                   value={profile.monthlyGoal === '' ? '' : profile.monthlyGoal ?? ""}
-                  onChange={handleChange}
+                  onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
                   className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -659,11 +659,10 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Annual Income Goal</label>
-                <input
-                  type="number"
+                <NumberField
                   name="annualGoal"
                   value={profile.annualGoal === '' ? '' : profile.annualGoal ?? ""}
-                  onChange={handleChange}
+                  onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
                   className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -674,11 +673,10 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Emergency Fund Target</label>
-                <input
-                  type="number"
+                <NumberField
                   name="emergencyFund"
                   value={profile.emergencyFund === '' ? '' : profile.emergencyFund ?? ""}
-                  onChange={handleChange}
+                  onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
                   className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
@@ -689,11 +687,10 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Monthly Retirement Contribution</label>
-                <input
-                  type="number"
+                <NumberField
                   name="retirementContribution"
                   value={profile.retirementContribution === '' ? '' : profile.retirementContribution ?? ""}
-                  onChange={handleChange}
+                  onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
                   className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"

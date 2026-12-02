@@ -20,7 +20,7 @@ export default function HomepageSections({
           observer.unobserve(entry.target);
         }
       },
-      { rootMargin: "0px 0px -3% 0px" },
+      { rootMargin: "0px 0px -8% 0px" },
     );
     root
       .querySelectorAll("[data-reveal]")

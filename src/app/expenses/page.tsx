@@ -1,4 +1,5 @@
 "use client";
+import NumberField from "../../components/NumberField";
 import { ChartColumn, ClipboardList, FileText, Folder, Plus, Receipt } from "lucide-react";
 import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
 import ExpenseImport from "../../components/ExpenseImport";
@@ -356,13 +357,12 @@ export default function ExpensesPage() {
               
               <div>
                 <label className="block text-sm font-semibold text-ink mb-2">Amount</label>
-                <input 
-                  type="number" 
+                <NumberField
                   name="amount" 
                   step="0.01" 
                   min="0" 
                   value={form.amount} 
-                  onChange={handleChange} 
+                  onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                   className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
                   required 
                   placeholder="0.00"
@@ -556,7 +556,7 @@ export default function ExpensesPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Amount</label>
-                  <input type="number" name="amount" value={editForm.amount || ''} onChange={handleEditChange} className="w-full px-4 py-3 border border-rule rounded-lg" required />
+                  <NumberField name="amount" value={editForm.amount ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" required />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Notes</label>
