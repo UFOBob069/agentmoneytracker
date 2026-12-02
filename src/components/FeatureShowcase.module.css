@@ -190,12 +190,39 @@
   .section .grid figure[data-reveal]:global(.arrived) { animation-delay: .12s; }
   .section .grid [data-reveal]:focus-within { animation: none; }
   @keyframes feature-appear {
-    from { opacity: .08; transform: translateY(22px); }
+    from { opacity: var(--reveal-opacity, .08); transform: translateY(var(--reveal-distance, 22px)); }
     to { opacity: 1; transform: none; }
   }
 }
 
 @media (min-width: 801px) and (prefers-reduced-motion: no-preference) {
-  .section .grid .mileage:global(.arrived) { animation-delay: 100ms; }
-  .section .grid .cash:global(.arrived) { animation-delay: 200ms; }
+  .section .grid [data-reveal]:global(.arrived) {
+    animation-duration: 1.35s;
+    animation-timing-function: cubic-bezier(.2,.5,.25,1);
+  }
+  .section .grid .mileage:global(.arrived) { animation-delay: .18s; }
+  .section .grid .cash:global(.arrived) { animation-delay: .36s; }
+  .section .grid figure[data-reveal]:global(.arrived) { animation-delay: .22s; }
+  .cap:global(.arrived) dl > div::after {
+    animation: cap-fill 1.05s .28s ease-in-out backwards;
+  }
+  .cap:global(.arrived) dl > div + div::after { animation-delay: .58s; }
+  @keyframes cap-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+.cap dl > div { position: relative; padding-bottom: .55rem; margin-bottom: .4rem; }
+.cap dl > div::before, .cap dl > div::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  border-radius: 3px;
+}
+.cap dl > div::before { background: #d1dac3; }
+.cap dl > div::after { background: #50775c; transform-origin: left; }
+.cap dl > div + div::after {
+  /* The remaining $500 cap is one quarter of the $2,000 brokerage share. */
+  width: 25%;
+  background: #126046;
 }
