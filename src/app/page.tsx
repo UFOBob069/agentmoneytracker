@@ -24,9 +24,13 @@ export default function Home() {
     <HomepageSections>
       <section id="overview" className="hero wrapper">
         <div className="hero-copy">
-          <p className="hero-audience">Commission &amp; expense tracking for real estate agents</p>
+          <p className="hero-audience">
+            <span>Commission &amp; expense tracking</span>{" "}<span>for real estate agents</span>
+          </p>
           <h1>Know your take-home before closing.</h1>
-          <p className="lead">See what’s left after your brokerage split, fees, and tax reserve.</p>
+          <p className="lead">
+            See what’s left after your <span>brokerage split,</span> fees, and <span>tax reserve.</span>
+          </p>
           <div className="hero-offer">
             <div className="hero-buttons">
               <Link href="#calculator" className="action hero-calculate">Calculate my take-home</Link>
