@@ -27,6 +27,10 @@ export default function Page() {
         </p>
       </section>
       <section>
+        <h2>Closing Circle referrals</h2>
+        <p>A first-party cookie remembers a referral code for 90 days. We link eligible subscriptions to their referring partner to calculate commissions. Partners see their own balances. Your contact details and deal records stay private. We use a partner’s verified email to arrange payouts.</p>
+      </section>
+      <section>
         <h2>Analytics and advertising</h2>
         <p>
           The site uses Google Analytics, Google Ads and Meta Pixel to measure

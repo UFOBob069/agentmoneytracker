@@ -84,18 +84,40 @@ function fixture() {
   let customerCount = 0;
   const doc = (key) => ({
     key,
+    id: key.split("/").pop(),
+    collection: (name) => db.collection(key + "/" + name),
     get: async () => ({
       exists: docs.has(key),
-      get: (k) => k.split(".").reduce((record, field) => record?.[field], docs.get(key)),
+      get: (k) =>
+        k.split(".").reduce((record, field) => record?.[field], docs.get(key)),
     }),
     set: async (data, options) =>
       docs.set(key, { ...(options?.merge ? docs.get(key) : {}), ...data }),
   });
   const db = {
-    collection: (name) => ({ doc: (id) => doc(name + "/" + id) }),
+    collection: (name) => ({
+      doc: (id) => doc(name + "/" + id),
+      where: (field, op, value) => ({
+        get: async () => ({
+          docs: [...docs.entries()]
+            .filter(
+              ([key, row]) =>
+                key.startsWith(name + "/") && row[field] === value,
+            )
+            .map(([key, row]) => ({
+              id: key.split("/").pop(),
+              get: (k) => row[k],
+            })),
+        }),
+      }),
+    }),
     runTransaction: async (callback) =>
       callback({
         get: (r) => r.get(),
+        create: (r, data) => {
+          assert.ok(!docs.has(r.key));
+          return r.set(data);
+        },
         set: (r, data, options) => r.set(data, options),
         update: (r, data) => r.set(data, { merge: true }),
       }),
@@ -143,7 +165,19 @@ function fixture() {
     },
     webhooks: { constructEvent: JSON.parse },
   };
+  const circle = load("src/lib/closingCircle.ts", {
+    "server-only": {},
+    "./firebaseAdmin": { adminDb: db },
+  });
+  const statement = load("src/lib/partnerStatement.ts", {
+    "server-only": {},
+    "./closingCircle": circle,
+    "./firebaseAdmin": { adminDb: db },
+    "./stripe": { stripe },
+  });
   const deps = {
+    "@/lib/closingCircle": circle,
+    "@/lib/partnerStatement": statement,
     "../../../../lib/firebaseAdmin": { adminDb: db },
     "../../../../lib/stripe": {
       stripe,
@@ -157,6 +191,127 @@ function fixture() {
   };
   return { docs, sessions, stripe, deps };
 }
+test("Closing Circle reserves links before claim and retains first lifetime attribution", async () => {
+  const { deps, sessions } = fixture();
+  const circle = deps["@/lib/closingCircle"];
+  const code = await circle.enroll(" Partner@example.com ");
+  assert.match(code, /^[a-f0-9]{16}$/);
+  assert.equal(await circle.enroll("partner@example.com", "partner"), code);
+  assert.equal(await circle.ownedCode("partner"), code);
+  assert.deepEqual(
+    await circle.checkoutReferral(
+      "partner",
+      "partner@example.com",
+      code,
+      true,
+      true,
+    ),
+    { code: "", bonus: true },
+  );
+  assert.deepEqual(
+    await circle.checkoutReferral(
+      "existing",
+      "x@example.com",
+      code,
+      false,
+      true,
+    ),
+    { code: "", bonus: false },
+  );
+  assert.deepEqual(
+    await circle.checkoutReferral("new", "new@example.com", code, true, true),
+    { code, bonus: true },
+  );
+  const other = await circle.enroll("other@example.com", "other");
+  assert.deepEqual(
+    await circle.checkoutReferral("new", "new@example.com", other, false, true),
+    { code, bonus: false },
+  );
+  assert.deepEqual(
+    await circle.checkoutReferral("new", "new@example.com", other, true, false),
+    { code: other, bonus: true },
+  );
+  const checkout = load(
+    "src/app/api/stripe/create-checkout-session/route.ts",
+    deps,
+  ).POST;
+  const req = {
+    cookies: new Map([["amt_circle", { value: code }]]),
+    headers: new Headers(),
+    nextUrl: new URL("https://amt.example"),
+    json: async () => ({ planType: "yearly", expectBonus: true }),
+  };
+  assert.equal((await checkout(req)).status, 200);
+  assert.equal(sessions.get("cs0").subscription_data.trial_period_days, 60);
+  assert.equal(
+    sessions.get("cs0").subscription_data.metadata.partnerCode,
+    code,
+  );
+});
+test("Closing Circle reconciles taxed renewals, refunds, disputes and payouts", async () => {
+  const { deps, stripe } = fixture();
+  const circle = deps["@/lib/closingCircle"];
+  const { recordPartnerInvoice, partnerStatement } =
+    deps["@/lib/partnerStatement"];
+  const code = await circle.enroll("partner@example.com", "partner");
+  const card = {
+    id: "ch_1",
+    amount: 5399,
+    amount_refunded: 0,
+    disputed: false,
+  };
+  stripe.invoicePayments = {
+    list: async function* () {
+      yield {
+        amount_paid: 5399,
+        payment: { payment_intent: { latest_charge: card } },
+      };
+    },
+  };
+  stripe.disputes = {
+    list: async () => ({ data: [{ status: "lost", amount: 5399 }] }),
+  };
+  const inv = {
+    id: "in1",
+    currency: "usd",
+    amount_paid: 5399,
+    total_taxes: [{ amount: 400 }],
+    livemode: true,
+    status_transitions: { paid_at: 1000 },
+  };
+  await recordPartnerInvoice(inv, code);
+  await recordPartnerInvoice(inv, code);
+  assert.deepEqual(await partnerStatement(code), {
+    available: 750,
+    pending: 0,
+    paid: 0,
+  });
+  await recordPartnerInvoice(
+    {
+      ...inv,
+      id: "renewal",
+      status_transitions: { paid_at: Date.now() / 1000 },
+    },
+    code,
+  );
+  await recordPartnerInvoice({ ...inv, id: "sandbox", livemode: false }, code);
+  assert.deepEqual(await partnerStatement(code), {
+    available: 750,
+    pending: 750,
+    paid: 0,
+  });
+  await circle.payments.doc("receipt").set({ code, cents: 750 });
+  card.amount_refunded = 2699;
+  await recordPartnerInvoice(inv, code);
+  assert.deepEqual(await partnerStatement(code), {
+    available: -375,
+    pending: 750,
+    paid: 750,
+  });
+  card.disputed = true;
+  await recordPartnerInvoice(inv, code);
+  assert.equal((await partnerStatement(code)).available, -750);
+});
 test("checkout reuses an open session, switches plans and keeps active subscriber access", async () => {
   const { docs, sessions, deps } = fixture();
   const { POST } = load(
@@ -164,6 +319,7 @@ test("checkout reuses an open session, switches plans and keeps active subscribe
     deps,
   );
   const request = (planType) => ({
+    cookies: new Map(),
     nextUrl: new URL("https://amt.example"),
     headers: new Headers(),
     json: async () => ({ planType, next: "/deals" }),
@@ -299,25 +455,68 @@ test("signed-out deep links retain their destination and billing stays available
   }
 });
 
-test("expense imports preserve quoted records, skip mileage, and validate dates before committing",()=>{
- const {parseExpenseCsv}=load("src/lib/expenseImport.ts");
- const parsed=parseExpenseCsv(ledger.csvText([{date:"2024-02-29",category:"MLS dues",cash:85,notes:'Paid, "annual"',type:"expense"},{date:"2024-03-01",category:"Mileage",cash:"",type:"mileage"}],[["date","Date"],["category","Category"],["cash","Cash expense"],["notes","Notes"],["type","Record type"]]));
- assert.equal(parsed.records[0].notes,'Paid, "annual"');assert.equal(parsed.records[0].amount,85);assert.equal(parsed.records.length,1);assert.equal(parsed.mileage,1);
- assert.throws(()=>parseExpenseCsv("Date,Category,Amount\n2025-02-29,Meals,20"),/row 2/);
- assert.throws(()=>parseExpenseCsv('Date,Category,Amount\n"missing'),/quotation/);
+test("expense imports preserve quoted records, skip mileage, and validate dates before committing", () => {
+  const { parseExpenseCsv } = load("src/lib/expenseImport.ts");
+  const parsed = parseExpenseCsv(
+    ledger.csvText(
+      [
+        {
+          date: "2024-02-29",
+          category: "MLS dues",
+          cash: 85,
+          notes: 'Paid, "annual"',
+          type: "expense",
+        },
+        { date: "2024-03-01", category: "Mileage", cash: "", type: "mileage" },
+      ],
+      [
+        ["date", "Date"],
+        ["category", "Category"],
+        ["cash", "Cash expense"],
+        ["notes", "Notes"],
+        ["type", "Record type"],
+      ],
+    ),
+  );
+  assert.equal(parsed.records[0].notes, 'Paid, "annual"');
+  assert.equal(parsed.records[0].amount, 85);
+  assert.equal(parsed.records.length, 1);
+  assert.equal(parsed.mileage, 1);
+  assert.throws(
+    () => parseExpenseCsv("Date,Category,Amount\n2025-02-29,Meals,20"),
+    /row 2/,
+  );
+  assert.throws(
+    () => parseExpenseCsv('Date,Category,Amount\n"missing'),
+    /quotation/,
+  );
 });
-test("monthly schedules retain the original billing day across shorter months",()=>{
- const {nextMonth}=load("src/components/RecurringExpenses.tsx",{"../firebase":{},"../lib/ledger":ledger});
- assert.equal(nextMonth("2024-01-31",31),"2024-02-29");
- assert.equal(nextMonth("2024-02-29",31),"2024-03-31");
- assert.equal(nextMonth("2025-12-30",30),"2026-01-30");
+test("monthly schedules retain the original billing day across shorter months", () => {
+  const { nextMonth } = load("src/components/RecurringExpenses.tsx", {
+    "../firebase": {},
+    "../lib/ledger": ledger,
+  });
+  assert.equal(nextMonth("2024-01-31", 31), "2024-02-29");
+  assert.equal(nextMonth("2024-02-29", 31), "2024-03-31");
+  assert.equal(nextMonth("2025-12-30", 30), "2026-01-30");
 });
 
 test("branded auth uses the registered production hostname and preserves preview config", () => {
- const {webConfigForHost,firebaseConfig}=load("src/lib/firebaseWebConfig.ts");
- assert.equal(webConfigForHost("www.agentmoneytracker.com").authDomain,"www.agentmoneytracker.com");
- assert.equal(webConfigForHost("localhost").authDomain,firebaseConfig.authDomain);
- assert.equal(webConfigForHost("preview.vercel.app").authDomain,firebaseConfig.authDomain);
+  const { webConfigForHost, firebaseConfig } = load(
+    "src/lib/firebaseWebConfig.ts",
+  );
+  assert.equal(
+    webConfigForHost("www.agentmoneytracker.com").authDomain,
+    "www.agentmoneytracker.com",
+  );
+  assert.equal(
+    webConfigForHost("localhost").authDomain,
+    firebaseConfig.authDomain,
+  );
+  assert.equal(
+    webConfigForHost("preview.vercel.app").authDomain,
+    firebaseConfig.authDomain,
+  );
 });
 
 test("only a live completed new trial and its first positive invoice produce Google Ads receipts", async () => {
@@ -327,6 +526,7 @@ test("only a live completed new trial and its first positive invoice produce Goo
     deps,
   ).POST;
   await create({
+    cookies: new Map(),
     nextUrl: new URL("https://www.agentmoneytracker.com"),
     headers: new Headers(),
     json: async () => ({ planType: "monthly" }),
@@ -464,15 +664,29 @@ test("the production tag queues verified receipts once and excludes ordinary vis
 test("a signed-out calculator submission opens signup and imports the same pending deal on retry", async () => {
   const { NextRequest } = require("next/server");
   const { docs, deps } = fixture();
-  const estimates = load("src/lib/closingEstimate.ts", { "./commission": { percentageClosing } });
+  const estimates = load("src/lib/closingEstimate.ts", {
+    "./commission": { percentageClosing },
+  });
   const { POST, PUT } = load("src/app/api/closing-estimate/route.ts", {
     "../../../lib/closingEstimate": estimates,
     "../../../lib/billingIdentity": deps["../../../../lib/billingIdentity"],
     "../../../lib/firebaseAdmin": deps["../../../../lib/firebaseAdmin"],
   });
   const endpoint = "https://www.agentmoneytracker.com/api/closing-estimate";
-  const input = { price: "317500", commission: "2.6", split: "18", fees: "285.75", reserve: "23", cap: "0" };
-  const submitted = await POST(new NextRequest(endpoint, { method: "POST", body: new URLSearchParams(input) }));
+  const input = {
+    price: "317500",
+    commission: "2.6",
+    split: "18",
+    fees: "285.75",
+    reserve: "23",
+    cap: "0",
+  };
+  const submitted = await POST(
+    new NextRequest(endpoint, {
+      method: "POST",
+      body: new URLSearchParams(input),
+    }),
+  );
   assert.equal(submitted.status, 303);
   const signup = new URL(submitted.headers.get("location"), endpoint);
   assert.equal(signup.pathname, "/signup");
@@ -482,10 +696,14 @@ test("a signed-out calculator submission opens signup and imports the same pendi
   const cookie = submitted.cookies.get("amt-estimate-" + id);
   assert(cookie.httpOnly);
   assert.equal(cookie.path, "/api/closing-estimate");
-  const request = (hasCookie) => new NextRequest(endpoint, {
-    method: "PUT", body: JSON.stringify({ id, day: "2026-12-01" }),
-    headers: hasCookie ? { cookie: cookie.name + "=" + encodeURIComponent(cookie.value) } : {},
-  });
+  const request = (hasCookie) =>
+    new NextRequest(endpoint, {
+      method: "PUT",
+      body: JSON.stringify({ id, day: "2026-12-01" }),
+      headers: hasCookie
+        ? { cookie: cookie.name + "=" + encodeURIComponent(cookie.value) }
+        : {},
+    });
   assert.equal((await PUT(request(true))).status, 403);
   docs.set("userSubscriptions/user1", { status: "trialing" });
   assert.equal((await PUT(request(true))).status, 200);
@@ -498,13 +716,21 @@ test("a signed-out calculator submission opens signup and imports the same pendi
 test("Meta queues fresh Stripe-confirmed acquisitions independently from Google and suppresses repeats", () => {
   const report = () => load("src/lib/adsConversions.ts").reportAdsReceipts;
   const send = report();
-  const id = "a".repeat(32), paidId = "b".repeat(32);
-  const storage = new Map([["amt.visitor", "here"], ["amt.ads." + id, "1"]]);
-  const listeners = new Map(), calls = [];
-  global.localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) };
+  const id = "a".repeat(32),
+    paidId = "b".repeat(32);
+  const storage = new Map([
+    ["amt.visitor", "here"],
+    ["amt.ads." + id, "1"],
+  ]);
+  const listeners = new Map(),
+    calls = [];
+  global.localStorage = {
+    getItem: (k) => storage.get(k),
+    setItem: (k, v) => storage.set(k, v),
+  };
   global.window = {
     location: { hostname: "www.agentmoneytracker.com" },
-    addEventListener: (event, cb) => listeners.set(event,cb),
+    addEventListener: (event, cb) => listeners.set(event, cb),
   };
   try {
     const trial = { id, visitor: "here", at: Date.now(), value: 0 };
@@ -515,14 +741,30 @@ test("Meta queues fresh Stripe-confirmed acquisitions independently from Google 
     assert.equal(listeners.size, 0);
     send({ adsTrial: trial });
     assert.equal(calls.length, 0);
-    window.fbq = Object.assign((...args) => calls.push(args), {callMethod() {}});
+    window.fbq = Object.assign((...args) => calls.push(args), {
+      callMethod() {},
+    });
     listeners.get("amt-meta-ready")();
     send({ adsTrial: trial, adsFirstPayment: payment });
     report()({ adsFirstPayment: payment });
-    send({ adsFirstPayment: { ...payment, id: "c".repeat(32), at: Date.now() - 2 * 86400000 } });
+    send({
+      adsFirstPayment: {
+        ...payment,
+        id: "c".repeat(32),
+        at: Date.now() - 2 * 86400000,
+      },
+    });
     assert.deepEqual(calls, [
-      ["track", "StartTrial", {currency:"USD",value:0}, {eventID:id}],
-      ["track", "Purchase", {currency:"USD",value:4.97}, {eventID:paidId}],
+      ["track", "StartTrial", { currency: "USD", value: 0 }, { eventID: id }],
+      [
+        "track",
+        "Purchase",
+        { currency: "USD", value: 4.97 },
+        { eventID: paidId },
+      ],
     ]);
-  } finally { delete global.window; delete global.localStorage; }
+  } finally {
+    delete global.window;
+    delete global.localStorage;
+  }
 });

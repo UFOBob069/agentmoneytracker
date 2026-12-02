@@ -1,3 +1,4 @@
+import { recordPartnerInvoice, reconcileCharge } from "@/lib/partnerStatement";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { createHash } from "node:crypto";
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
       if (invoice.id && invoice.amount_paid > 0 && typeof subId === "string") {
         const sub = await stripe.subscriptions.retrieve(subId);
         if (sub.metadata.userId) {
+          if (sub.metadata.partnerCode)
+            await recordPartnerInvoice(invoice, sub.metadata.partnerCode);
           await adminDb
             .collection("billingInvoices")
             .doc(invoice.id)
@@ -82,6 +85,22 @@ export async function POST(request: Request) {
           }
         }
       }
+    }
+    if (event.livemode && event.type === "charge.refunded")
+      await reconcileCharge(stripe, event.data.object);
+    if (
+      event.livemode &&
+      (event.type === "charge.dispute.created" ||
+        event.type === "charge.dispute.closed" ||
+        event.type === "charge.dispute.updated")
+    ) {
+      const charge = event.data.object.charge;
+      await reconcileCharge(
+        stripe,
+        typeof charge === "string"
+          ? await stripe.charges.retrieve(charge)
+          : charge,
+      );
     }
     let id: string | undefined;
     if (
