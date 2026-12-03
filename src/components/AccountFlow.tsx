@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import Image from "next/image";
+import { Check, Gift } from "lucide-react";
 import styles from "./TrialSignup.module.css";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -35,6 +36,7 @@ export default function AccountFlow({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  const [emailOpen, setEmailOpen] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     setPlan(q.get("plan") === "yearly" ? "yearly" : "monthly");
@@ -124,9 +126,6 @@ export default function AccountFlow({
   const trialAction = `Start my ${trialDays}-day free trial →`;
   const checkoutNote = signup && (
     <p className={styles.checkoutNote}>
-      {bonus && (
-        <>Closing Circle gives eligible new subscribers 30 extra days. </>
-      )}
       {next.startsWith("/deals?estimate=") && (
         <>Your saved estimate will open in Deals. </>
       )}
@@ -135,11 +134,13 @@ export default function AccountFlow({
   );
   const googleButton = (
     <button
-      className="secondary"
+      type="button"
+      className={styles.googleButton}
       disabled={busy}
       onClick={() => authenticate(true)}
     >
-      {signup ? "Start my trial with Google" : "Continue with Google"}
+      <Image src="/google-g.svg" alt="" width={20} height={20} />
+      {signup ? "Sign up with Google" : "Continue with Google"}
     </button>
   );
   const signinLink =
@@ -156,6 +157,15 @@ export default function AccountFlow({
         </h1>
         {signup && (
           <>
+            {bonus && (
+              <aside className={styles.referralOffer} aria-label="Referral offer">
+                <Gift size={22} aria-hidden="true" />
+                <div>
+                  <strong>Your referral gives you an extra month free</strong>
+                  <p>With the link shared with you, new subscribers get 60 days free instead of the usual 30.</p>
+                </div>
+              </aside>
+            )}
             <fieldset>
               <legend>Choose your billing cycle</legend>
               <div className="flex gap-2 my-3">
@@ -185,8 +195,21 @@ export default function AccountFlow({
           <p role="status">Checking your account…</p>
         ) : !user ? (
           <>
-            {!signup && googleButton}
+            {googleButton}
+            {signup && (
+              <button
+                type="button"
+                className={styles.emailToggle}
+                aria-expanded={emailOpen}
+                aria-controls="email-auth-form"
+                onClick={() => setEmailOpen(!emailOpen)}
+              >
+                Sign up with email
+              </button>
+            )}
             <form
+              id="email-auth-form"
+              hidden={signup && !emailOpen}
               onSubmit={(e) => {
                 e.preventDefault();
                 authenticate(false);
@@ -216,9 +239,8 @@ export default function AccountFlow({
               <button className="primary" disabled={busy}>
                 {busy ? "Please wait…" : signup ? trialAction : "Sign in"}
               </button>
-              {checkoutNote}
             </form>
-            {signup && googleButton}
+            {checkoutNote}
             {!signup && (
               <button
                 className="text-action"

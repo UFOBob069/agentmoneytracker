@@ -9,13 +9,14 @@ import { track } from "../lib/offer";
 const messages = ["See my take-home", "Track my deals", "Plan my closing"];
 
 export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
-  const { user, active, loading, error } = useSubscription();
+  const { user, active, subscription, loading, error } = useSubscription();
   const workspace = Boolean(user && (active || loading || error));
+  const resumeBilling = !!user && !workspace && !!subscription?.status;
   const [index, setIndex] = useState(0);
   const link = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
-    if (workspace) return;
+    if (user) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let timer: ReturnType<typeof setInterval> | undefined;
     function schedule() {
@@ -35,28 +36,30 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
       reduced.removeEventListener("change", schedule);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [workspace]);
+  }, [user]);
+
+  const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Finish signup" : messages[index];
 
   return (
     <Link
       ref={link}
-      href={workspace ? "/dashboard" : "/signup"}
+      href={workspace ? "/dashboard" : resumeBilling ? "/settings#billing" : "/signup"}
       className="floating-trial"
       onClick={() => {
-        if (!workspace)
+        if (!workspace && !resumeBilling)
           track("trial_cta_click", {
             page_path: page,
             placement: "sticky",
-            cta_text: messages[index],
+            cta_text: label,
           });
       }}
     >
       <span>
-        {!workspace && (
+        {!user && (
           <span className="floating-offer">30-day free trial</span>
         )}
         <span key={workspace ? "dashboard" : index} className="floating-label">
-          {workspace ? "Open dashboard" : messages[index]}
+          {label}
         </span>
       </span>
       <span className="floating-arrow" aria-hidden="true">

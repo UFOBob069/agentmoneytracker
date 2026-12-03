@@ -5,6 +5,7 @@ import "./globals.css";
 import Funnel from "../components/Funnel";
 import Header from "./Header";
 import Analytics from "../components/Analytics";
+import { SubscriptionProvider } from "../hooks/useSubscription";
 
 export const metadata: Metadata = {
   title: "Agent Money Tracker - Real Estate Commission & Expense Tracking",
@@ -24,9 +25,11 @@ export default function RootLayout({
       <body className="brand-app min-h-screen">
         <Analytics />
         <Funnel />
-        <Header>
-          <div className="min-h-[80vh]">{children}</div>
-        </Header>
+        <SubscriptionProvider>
+          <Header>
+            <div className="min-h-[80vh]">{children}</div>
+          </Header>
+        </SubscriptionProvider>
         <footer className="wrapper foot">
           <span>Agent Money Tracker</span>
           <Link href="/partners">Closing Circle partners</Link>

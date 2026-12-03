@@ -114,6 +114,43 @@ a {
 .menu-toggle {
   display: none;
 }
+.nav-inner:has(.account-menu) .wordmark { margin-right: auto; }
+.account-menu { position: relative; flex: none; z-index: 4; }
+.account-menu summary {
+  cursor: pointer; display: grid; place-items: center; list-style: none;
+  width: 44px; height: 44px; border-radius: 50%; font-weight: 700;
+  background: #e6efd9; color: #173e30; border: 1px solid #adc3a8;
+}
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-options {
+  position: absolute; right: 0; top: calc(100% + 6px); width: min(260px, 84vw);
+  display: grid; padding: 16px; background: white; border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 6px 22px #152c2020; font-size: .9rem;
+}
+.account-options strong { overflow-wrap: anywhere; padding-bottom: 10px; }
+.account-options button, .account-options a { text-align: left; padding: 8px 0; }
+.account-options button, .account-options small { color: var(--muted); }
+.home-resume { background: #eaf2dd; color: #173e30; }
+.home-resume .wrapper { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-block: 14px; }
+.home-resume p { font-size: .9rem; }
+.workspace-preview {
+  padding-block: clamp(36px, 7vw, 88px); display: grid; align-items: center;
+  grid-template-columns: 1.1fr 1fr; gap: clamp(24px, 6vw, 72px);
+}
+.workspace-preview h1 { font-size: clamp(2rem, 4.5vw, 3.8rem); line-height: 1.04; font-weight: 780; letter-spacing: -.045em; margin: 12px 0; }
+.workspace-preview .action { margin: 20px 0 8px; }
+.workspace-preview small { display: block; color: var(--muted); }
+.workspace-preview figure { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: clamp(18px, 4vw, 34px); }
+.workspace-preview figcaption { font-weight: 700; font-size: 1.2rem; }
+.workspace-preview figcaption small { font-size: .8rem; margin-bottom: 4px; }
+.workspace-preview dl { margin-top: 12px; }
+.workspace-preview dl div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.workspace-preview dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.workspace-preview dl div:last-child { color: var(--green); font-weight: 700; }
+@media (max-width: 780px) {
+  .workspace-preview { grid-template-columns: 1fr; }
+  .nav-inner:has(.account-menu) { gap: 8px; padding-inline: 12px; }
+}
 .hero,
 .pricing {
   display: grid;

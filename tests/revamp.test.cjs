@@ -236,8 +236,25 @@ test("Closing Circle reserves links before claim and retains first lifetime attr
     "src/app/api/stripe/create-checkout-session/route.ts",
     deps,
   ).POST;
+  const { NextRequest } = require("next/server");
+  const followLink = load("src/app/r/[code]/route.ts", deps).GET;
+  const landing = await followLink(new NextRequest("https://amt.example/r/" + code), {
+    params: Promise.resolve({ code }),
+  });
+  assert.equal(landing.headers.get("location"), "/signup");
+  const cookie = landing.cookies.get("amt_circle");
+  assert.equal(cookie.value, code);
+  const signupRequest = new NextRequest(new URL(landing.headers.get("location"), "https://amt.example"), {
+    headers: { cookie: "amt_circle=" + cookie.value },
+  });
+  const signupPage = load("src/app/signup/page.tsx", {
+    ...deps,
+    "../../components/AccountFlow": { default: () => null },
+    "next/headers": { cookies: async () => signupRequest.cookies },
+  }).default;
+  assert.equal((await signupPage()).props.partnerOffer, true);
   const req = {
-    cookies: new Map([["amt_circle", { value: code }]]),
+    cookies: signupRequest.cookies,
     headers: new Headers(),
     nextUrl: new URL("https://amt.example"),
     json: async () => ({ planType: "yearly", expectBonus: true }),
@@ -248,6 +265,8 @@ test("Closing Circle reserves links before claim and retains first lifetime attr
     sessions.get("cs0").subscription_data.metadata.partnerCode,
     code,
   );
+  signupRequest.cookies.delete("amt_circle");
+  assert.equal((await signupPage()).props.partnerOffer, false);
 });
 test("Closing Circle reconciles taxed renewals, refunds, disputes and payouts", async () => {
   const { deps, stripe } = fixture();
@@ -415,13 +434,15 @@ test("visitor cohorts count first payments once and wait for the full trial wind
 test("signed-out deep links retain their destination and billing stays available to expired accounts", () => {
   let session = { user: null, active: false, loading: true, error: "" };
   let redirect = null;
+  let path = "/settings";
   const locationBeforeTest = global.location;
   global.location = { search: "?ref=account", hash: "#billing" };
   try {
     const { default: Guard } = load("src/components/SubscriptionGuard.tsx", {
+      "./WorkspacePreview": { default: () => null },
       react: { ...require("react"), useEffect: (callback) => callback() },
       "next/navigation": {
-        usePathname: () => "/settings",
+        usePathname: () => path,
         useRouter: () => ({
           replace: (url) => {
             redirect = url;
@@ -445,11 +466,17 @@ test("signed-out deep links retain their destination and billing stays available
       "settings",
     );
     assert.equal(redirect, null);
-    Guard({ children: "paid workspace" });
-    assert.equal(
-      redirect,
-      "/subscription-required?next=%2Fsettings%3Fref%3Daccount%23billing",
-    );
+    for (path of ["/dashboard", "/deals", "/expenses", "/mileage"]) {
+      const preview = Guard({ children: "paid workspace" });
+      assert.equal(preview.props.destination, path + "?ref=account#billing");
+      assert.equal(preview.props.returning, false);
+      assert.equal(preview.props.children, undefined);
+      assert.equal(redirect, null);
+    }
+    session.subscription = { status: "canceled" };
+    assert.equal(Guard({ children: "paid workspace" }).props.returning, true);
+    session.active = true;
+    assert.equal(Guard({ children: "paid workspace" }).props.children, "paid workspace");
   } finally {
     if (locationBeforeTest === undefined) delete global.location;
     else global.location = locationBeforeTest;
