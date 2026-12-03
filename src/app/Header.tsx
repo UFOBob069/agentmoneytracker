@@ -5,18 +5,20 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { signOut } from "firebase/auth";
+import { useSubscription } from "../hooks/useSubscription";
 import { auth } from "../firebase";
 
 export default function Header({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const { user, active, subscription, loading, error } = useSubscription();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const path = usePathname();
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
   useEffect(() => setOpen(false), [path]);
   const home = path === "/";
+  const finishSignup = user && !loading && !error && !active && !subscription?.status;
+  const identity = user?.displayName?.trim() || user?.email || "Account";
   const trialButton = <Link className="action small header-trial" href="/signup">Start my free trial</Link>;
   if (path === "/for-agents" && !user) {
     return (
@@ -40,6 +42,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
         ["Expenses", "/expenses"],
         ["Mileage", "/mileage"],
         ["Settings", "/settings"],
+        ["Refer & earn 15%", "/partners"],
       ]
     : home
       ? [["For real estate agents", "/for-agents"]]
@@ -52,7 +55,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
     <>
       <header className={home ? "brand-header home-header" : "brand-header"}>
         <div className="nav-inner">
-          <Link className="wordmark" href={user ? "/dashboard" : "/"}>
+          <Link className="wordmark" href="/">
             <span className="brand-mark" aria-hidden="true" />
             Agent Money Tracker
           </Link>
@@ -81,26 +84,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
                 {name}
               </Link>
             ))}
-            {user ? (
-              <button
-                onClick={async () => {
-                  setSignOutError("");
-                  flushSync(() => setSigningOut(true));
-                  try {
-                    await signOut(auth);
-                    window.location.replace("/");
-                  } catch {
-                    setSigningOut(false);
-                    setSignOutError(
-                      "Sign-out did not finish. Please try again.",
-                    );
-                  }
-                }}
-                disabled={signingOut}
-              >
-                Sign out
-              </button>
-            ) : (
+            {!user && (
               <>
                 <Link href="/signin">Sign in</Link>
                 {!home && (
@@ -111,9 +95,58 @@ export default function Header({ children }: { children: React.ReactNode }) {
               </>
             )}
           </nav>
+          {user && (
+            <details key={path} className="account-menu"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }}
+            >
+              <summary aria-label={`Signed in as ${identity}. Account options`}>{Array.from(identity)[0].toUpperCase()}</summary>
+              <div className="account-options">
+                <small>Signed in as</small>
+                <strong>{user.email || identity}</strong>
+                <Link href="/settings">Account settings</Link>
+                <button
+                  onClick={async () => {
+                    setSignOutError("");
+                    flushSync(() => setSigningOut(true));
+                    try {
+                      await signOut(auth);
+                      window.location.replace("/");
+                    } catch {
+                      setSigningOut(false);
+                      setSignOutError(
+                        "Sign-out did not finish. Please try again.",
+                      );
+                    }
+                  }}
+                  disabled={signingOut}
+                >
+                  Sign out
+                </button>
+              </div>
+            </details>
+          )}
         </div>
         {home && <HomeNavigation />}
       </header>
+      {home && finishSignup && !signingOut && (
+        <aside className="home-resume" aria-label="Finish signing up">
+          <div className="wrapper">
+            <div>
+              <strong>You’re signed in{user?.displayName?.trim() ? ", " + user.displayName.trim().split(/\s+/)[0] : ""}.</strong>
+              <p>Your account is ready. Start your trial to open your dashboard.</p>
+            </div>
+            <Link href="/signup" className="action small">Finish signup</Link>
+          </div>
+        </aside>
+      )}
       {signOutError && (
         <p className="wrapper error" role="alert">
           {signOutError}

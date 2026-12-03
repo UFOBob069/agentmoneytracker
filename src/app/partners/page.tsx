@@ -4,7 +4,7 @@ import styles from "./partners.module.css";
 export const metadata = {
   title: "Closing Circle partner program | Agent Money Tracker",
   description:
-    "Give a real estate agent a 60-day trial and earn 15% of their subscription payments for life. Join the Closing Circle for free.",
+    "Give agents 60 days to try Agent Money Tracker. Earn 15% of each subscription payment for as long as they stay subscribed, with no limit on referrals.",
   alternates: { canonical: "/partners" },
 };
 export default function Partners() {
@@ -15,10 +15,9 @@ export default function Partners() {
           <p className="eyebrow">Agent Money Tracker partner program</p>
           <h1>Closing Circle</h1>
           <p className={styles.lead}>
-            Know an agent who tracks commissions in a spreadsheet? Give them 60
-            days to try a better way. Earn{" "}
-            <strong>15% of every subscription payment</strong> for as long as
-            they pay.
+            Give the agents in your circle <strong>60 days free</strong> to track
+            their take-home pay. When they subscribe, you earn a share every
+            time they renew.
           </p>
           <a href="#join" className="action">
             Get my partner link →
@@ -28,23 +27,10 @@ export default function Partners() {
           </small>
         </div>
         <aside className={styles.statement}>
-          <h2>What your referrals could earn</h2>
-          <div>
-            <span>10 annual subscribers</span>
-            <strong>
-              $75 <small>/ year</small>
-            </strong>
-          </div>
-          <div>
-            <span>100 annual subscribers</span>
-            <strong>
-              $750 <small>/ year</small>
-            </strong>
-          </div>
-          <p>
-            Examples assume each agent pays $49.99 for a full year. Actual
-            earnings depend on payments, discounts and refunds.
-          </p>
+          <h2><strong>15%</strong> of every subscription payment</h2>
+          <p>Earn on the first payment and every monthly or annual renewal
+            for as long as your referred agent stays subscribed.</p>
+          <p className={styles.noLimit}>One link. No limit on how many agents you can refer.</p>
         </aside>
       </section>
       <section className={styles.details}>
@@ -57,11 +43,11 @@ export default function Partners() {
           </p>
         </article>
         <article>
-          <h2>Earn on renewals</h2>
+          <h2>Keep credit for your introduction</h2>
           <p>
-            Share your link in an email or your office chat. When an agent pays,
-            you earn 15%. The connection carries over when they switch plans or
-            come back.
+            If an agent switches from monthly to annual billing, their next
+            payment still earns you a commission. If they cancel and later
+            resubscribe with the same account, you earn again.
           </p>
         </article>
         <article>

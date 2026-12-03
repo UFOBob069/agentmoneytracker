@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+"use client";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase";
@@ -14,7 +15,7 @@ function asDate(value: unknown): Date | undefined {
       : new Date(value as string | number);
   return Number.isFinite(parsed.getTime()) ? parsed : undefined;
 }
-export function useSubscription() {
+function useSubscriptionState() {
   const [attempt, setAttempt] = useState(0);
   const [user, setUser] = useState<User | null>(null),
     [subscription, setSubscription] = useState<UserSubscription | null>(null),
@@ -135,4 +136,17 @@ export function useSubscription() {
       ),
     getSubscriptionStatus: () => subscription?.status ?? "No subscription",
   };
+}
+
+const Subscription = createContext<ReturnType<typeof useSubscriptionState> | null>(null);
+
+export function SubscriptionProvider({ children }: { children: ReactNode }) {
+  const state = useSubscriptionState();
+  return <Subscription.Provider value={state}>{children}</Subscription.Provider>;
+}
+
+export function useSubscription() {
+  const state = useContext(Subscription);
+  if (!state) throw Error("Subscription provider is required.");
+  return state;
 }

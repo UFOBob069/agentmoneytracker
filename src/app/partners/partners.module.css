@@ -34,28 +34,23 @@
 .statement h2 {
   font-size: 20px;
   font-weight: 650;
-  margin: 0 0 22px;
-}
-.statement div {
-  padding: 15px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid #638176;
+  margin-bottom: 12px;
 }
 .statement strong {
   color: #f0d898;
-  font: 730 clamp(27px, 4vw, 41px)/1.1 var(--font-site);
-  white-space: nowrap;
-}
-.statement small {
-  font: 400 14px var(--font-site);
+  display: block;
+  font: 730 clamp(52px, 6vw, 76px)/1.1 var(--font-site);
 }
 .statement p {
-  font-size: 13px;
+  line-height: 1.5;
   color: #d8e5dc;
-  margin-top: 12px;
+}
+.statement .noLimit {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #638176;
+  color: white;
+  font-weight: 650;
 }
 .details {
   display: grid;

@@ -591,6 +591,14 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      <aside className="wrapper" aria-labelledby="dashboard-partners">
+        <div className="rounded-xl border border-line bg-paper p-5">
+          <p className="eyebrow">Closing Circle partners</p>
+          <h2 id="dashboard-partners" className="mt-2 text-xl font-bold">Give another agent an extra month free.</h2>
+          <p className="my-2">Share your link with as many agents as you like. You earn 15% of each subscription payment they make.</p>
+          <Link href="/partners" className="text-action">Explore Closing Circle →</Link>
+        </div>
+      </aside>
       <div className="wrapper foot"><a href="mailto:support@agentmoneytracker.com?subject=Agent%20Money%20Tracker%20feedback">What did you come here to do today? Share feedback ↗</a></div>
     </main>
   );

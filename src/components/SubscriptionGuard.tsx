@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useSubscription } from "../hooks/useSubscription";
+import WorkspacePreview from "./WorkspacePreview";
 const SubscriptionContext = createContext<ReturnType<
   typeof useSubscription
 > | null>(null);
@@ -28,21 +29,21 @@ export default function SubscriptionGuard({
     path = usePathname();
   const allowed = !!user && (accountOnly || active);
   useEffect(() => {
-    if (!loading && !error && !allowed) {
-      const link = user ? "/subscription-required" : "/signin";
+    if (!loading && !error && !user) {
       router.replace(
-        link +
-          "?next=" +
+        "/signin?next=" +
           encodeURIComponent(path + location.search + location.hash),
       );
     }
-  }, [user, allowed, loading, error, router, path]);
+  }, [user, loading, error, router, path]);
   if (error && !allowed)
     return (
       <main className="tool-panel" role="alert">
         <p>{error}</p><button type="button" className="secondary" onClick={state.retry}>Check again</button>
       </main>
     );
+  if (user && !loading && !allowed)
+    return <WorkspacePreview destination={path + location.search + location.hash} returning={!!state.subscription?.status} />;
   if (!allowed || !user)
     return (
       <main className="tool-panel" role="status">

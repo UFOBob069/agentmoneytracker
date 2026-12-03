@@ -56,6 +56,45 @@
   margin: 0 0 1rem;
   color: var(--muted);
 }
+.formPanel .referralOffer {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  margin-bottom: 1rem;
+  padding: .85rem 1rem;
+  border-left: 4px solid #39734b;
+  border-radius: 8px;
+  background: #edf5df;
+  color: #173e30;
+}
+.referralOffer svg { flex: none; }
+.formPanel .referralOffer p {
+  margin: .2rem 0 0;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.googleButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #747775;
+  border-radius: 6px;
+  background: white;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.googleButton:hover:not(:disabled) { background: #f8f9fa; }
+.emailToggle {
+  display: block;
+  margin: .25rem auto;
+  min-height: 44px;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .formPanel .finalClose {
   font-weight: 700;
   margin: 1rem 0 0.15rem;
