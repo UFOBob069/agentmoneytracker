@@ -42,6 +42,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
         ["Expenses", "/expenses"],
         ["Mileage", "/mileage"],
         ["Settings", "/settings"],
+        ["Refer & earn 15%", "/partners"],
       ]
     : home
       ? [["For real estate agents", "/for-agents"]]
