@@ -1,4 +1,4 @@
-import FeatureShowcase from "../components/FeatureShowcase";
+import FeatureShowcase, { AgentFitAndCap } from "../components/FeatureShowcase";
 import DashboardDemo from "../components/DashboardDemo";
 import HomepageSections from "../components/HomepageSections";
 import ClosingCalculator from "../components/ClosingCalculator";
@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { customerDealCount, testimonials } from "../lib/testimonials";
 import { plans } from "../lib/offer";
+import { percentageClosing } from "../lib/commission";
 export const metadata = {
   title: "Real estate commission and expense tracker | Agent Money Tracker",
   alternates: { canonical: "/" },
@@ -15,6 +16,8 @@ export const metadata = {
 const monthlyCents = Math.round(Number(plans.monthly.price.slice(1)) * 100);
 const annualCents = Math.round(Number(plans.yearly.price.slice(1)) * 100);
 const asDollars = (cents: number) => "$" + (cents / 100).toFixed(2);
+const closing = percentageClosing({ price: 416700, percent: 2.7, split: 20, cap: 16000, fees: 200, reserve: 25 });
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const monthlyTotal = asDollars(monthlyCents * 12);
 const savings = asDollars(monthlyCents * 12 - annualCents);
 const equivalent = asDollars(annualCents / 12);
@@ -25,11 +28,11 @@ export default function Home() {
       <section id="overview" className="hero wrapper">
         <div className="hero-copy">
           <p className="hero-audience">
-            <span>Commission &amp; expense tracking</span>{" "}<span>for real estate agents</span>
+            For 1099 real estate agents on a split and cap.
           </p>
-          <h1>Know your take-home before closing.</h1>
+          <h1>Your commission check isn&apos;t your take-home.</h1>
           <p className="lead">
-            See what’s left after your <span>brokerage split,</span> fees, and <span>tax reserve.</span>
+            See what&apos;s left after your split, cap, fees, and what to set aside for taxes. For 1099 real estate agents.
           </p>
           <div className="hero-offer">
             <div className="hero-buttons">
@@ -48,8 +51,8 @@ export default function Home() {
           </div>
           <div className="property-heading">
             <div>
-              <h2>Starter-home closing</h2>
-              <p>$250,000 sale · 2.5% illustrative commission</p>
+              <h2>$416,700 closing</h2>
+              <p>2.7% illustrative commission · 80/20 split</p>
             </div>
             <Image
               src="/park-avenue.webp"
@@ -62,10 +65,10 @@ export default function Home() {
           </div>
           <dl>
             {[
-              ["Gross commission", "$6,250"],
-              ["Brokerage split · 20%", "−$1,250"],
-              ["Transaction fee", "−$200"],
-              ["Tax reserve · 25%", "−$1,200"],
+              ["Gross commission", currency.format(closing.gross)],
+              ["Brokerage share · 20%", "−" + currency.format(closing.brokerage)],
+              ["Transaction fee", "−$200.00"],
+              ["Set aside for taxes · 25%", "−" + currency.format(closing.taxes)],
             ].map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -73,12 +76,15 @@ export default function Home() {
               </div>
             ))}
           </dl>
+          <p className="closing-cap-progress">Cap progress: $2,250 of $16,000.</p>
           <div className="statement-total">
             <span>Estimated take-home</span>
-            <strong>$3,600</strong>
+            <strong>{currency.format(closing.takeHome)}</strong>
           </div>
+          <p className="closing-source">Sale price based on the October 2026 U.S. median for existing homes. <a href="https://www.nar.realtor/newsroom/existing-home-sales-decreased-5-5-percent-october-nar-report">Source: NAR</a></p>
         </aside>
       </section>
+      <AgentFitAndCap />
       <section id="demo" className="wrapper showcase" data-reveal>
         <DashboardDemo />
       </section>
@@ -92,6 +98,11 @@ export default function Home() {
               numbers as often as you like. Create an account when you’re ready
               to save.
             </p>
+            <aside className="quarterly-dates">
+              <h3>What should I set aside for taxes?</h3>
+              <p>No one withholds taxes from commission checks in a typical 1099 arrangement. Try a percentage in the calculator to see what you can spend and what to keep for your next payment.</p>
+              <p>Federal estimated tax payments are generally due <strong>Apr 15, Jun 15, Sep 15, and Jan 15</strong>. The January payment is for the previous tax year. Weekend and holiday deadlines move to the next business day. <a href="https://www.irs.gov/faqs/estimated-tax/individuals">IRS payment dates</a></p>
+            </aside>
           </div>
           <ClosingCalculator />
         </div>
@@ -215,7 +226,7 @@ export default function Home() {
           </p>
         </details>
         <details>
-          <summary>Is the tax reserve my estimated tax payment?</summary>
+          <summary>Is the amount I set aside for taxes what I’ll owe?</summary>
           <p>
             The reserve sets aside a percentage you choose. Your actual tax
             depends on your household income, deductions, withholding and other
