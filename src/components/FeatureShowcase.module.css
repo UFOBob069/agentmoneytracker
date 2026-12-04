@@ -14,6 +14,19 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(0.85rem, 2vw, 1.3rem);
 }
+.checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem 2rem;
+}
+.checklist li { display: flex; gap: .65rem; line-height: 1.5; }
+.checklist svg { flex: none; color: var(--green); margin-top: .2em; }
+.brokerages {
+  margin: 1.6rem 0;
+  padding: .9rem 1rem;
+  background: #e4ebd9;
+  border-left: 3px solid #628154;
+}
 .grid article {
   display: flex;
   flex-direction: column;
@@ -222,7 +235,7 @@
 .cap dl > div::before { background: #d1dac3; }
 .cap dl > div::after { background: #50775c; transform-origin: left; }
 .cap dl > div + div::after {
-  /* The remaining $500 cap is one quarter of the $2,000 brokerage share. */
-  width: 25%;
+  /* $500 remains of the $1,250 brokerage share. */
+  width: 40%;
   background: #126046;
 }

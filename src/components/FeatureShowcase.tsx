@@ -1,19 +1,29 @@
 import Link from "next/link";
-import { Banknote, CalendarDays, ReceiptText, Route } from "lucide-react";
+import { Banknote, CalendarDays, Check, ReceiptText, Route } from "lucide-react";
 import styles from "./FeatureShowcase.module.css";
 
-export default function FeatureShowcase() {
+const agentChecklist = [
+  "You're a 1099 agent and nobody withholds taxes from your commission checks.",
+  "Your brokerage takes a split until you hit a cap, or you pay a desk or flat fee.",
+  "You've stared at a commission check and wondered what's really yours.",
+  "You want to know what to set aside for April before you spend it.",
+  "You track showing miles in your Notes app, a spreadsheet, or not at all.",
+  "Your income comes in lumps and you want to know if your cash lasts until the next closing.",
+];
+
+export function AgentFitAndCap() {
   return (
     <section
-      id="features"
+      id="agent-fit"
       className={styles.section}
-      aria-labelledby="feature-title"
+      aria-labelledby="fit-title"
     >
       <div className="wrapper">
-        <p className="eyebrow">Features</p>
-        <h2 id="feature-title" data-reveal>
-          From the first showing to the next paycheck.
-        </h2>
+        <h2 id="fit-title" data-reveal>Built for you if…</h2>
+        <ul className={styles.checklist}>
+          {agentChecklist.map(item => <li key={item}><Check aria-hidden="true" size={18} />{item}</li>)}
+        </ul>
+        <p className={styles.brokerages}><strong>Your split. Your cap.</strong> eXp, KW, Real, RE/MAX, independent.</p>
         <div className={styles.grid}>
           <article data-reveal className={styles.commission}>
             <div>
@@ -23,17 +33,19 @@ export default function FeatureShowcase() {
               <h3>Hit your cap. Keep more of your check.</h3>
               <p>
                 See how much of your next commission goes to your brokerage.
+                {" "}On an anniversary-based plan, your commission year starts the day you joined.
+                Your cap resets on your anniversary date, not January 1.
               </p>
               <Link href="#calculator">
                 Run my own numbers <span aria-hidden="true">→</span>
               </Link>
             </div>
             <figure data-reveal className={styles.cap}>
-              <figcaption>Example · $10,000 commission</figcaption>
+              <figcaption>$250,000 starter-home closing · 2.5% commission</figcaption>
               <dl>
                 <div>
                   <dt>Brokerage share at 20%</dt>
-                  <dd>$2,000</dd>
+                  <dd>$1,250</dd>
                 </div>
                 <div>
                   <dt>Amount left to cap</dt>
@@ -41,11 +53,24 @@ export default function FeatureShowcase() {
                 </div>
               </dl>
               <p>
-                <strong>$1,500</strong> more stays with you before fees and
+                <strong>$750</strong> more stays with you before fees and
                 taxes.
               </p>
             </figure>
           </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function FeatureShowcase() {
+  return (
+    <section id="features" className={styles.section} aria-labelledby="feature-title">
+      <div className="wrapper">
+        <p className="eyebrow">Features</p>
+        <h2 id="feature-title" data-reveal>From the first showing to the next paycheck.</h2>
+        <div className={styles.grid}>
           <article data-reveal className={styles.expenses}>
             <p className={styles.label}>
               <ReceiptText aria-hidden="true" /> Expenses &amp; receipts
@@ -99,7 +124,7 @@ export default function FeatureShowcase() {
             <p className={styles.label}>
               <CalendarDays aria-hidden="true" /> Cash planning
             </p>
-            <h3>See if your cash lasts until closing.</h3>
+            <h3>Feast or famine? Plan the gap between checks.</h3>
             <p>
               Compare your balance today with the bills due before your next
               check.

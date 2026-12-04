@@ -875,6 +875,12 @@ html:has(.home-header) {scroll-padding-top: 113px}
   max-width: 100%;
 }
 .hero-copy :is(.hero-audience, .lead) { text-wrap: balance; }
+.statement .closing-cap-progress { margin: .75rem 0; color: #e2f4aa; font-weight: 650; }
+.statement .closing-source { margin-top: .75rem; font-size: .78rem; }
+.closing-source a, .quarterly-dates a { text-decoration: underline; text-underline-offset: .15em; }
+.quarterly-dates { margin-block: 1.5rem; padding-left: 1rem; border-left: 3px solid #698451; }
+.quarterly-dates h3 { font-size: 1.15rem; font-weight: 700; }
+.quarterly-dates p { margin-top: .5rem; line-height: 1.5; }
 .hero-copy :is(.hero-audience, .lead) span { display: inline-block; max-width: 100%; }
 .editorial .hero-copy h1 {
   font: 820 clamp(2.65rem, 5.25vw, 4.8rem)/1.01 var(--font-site);

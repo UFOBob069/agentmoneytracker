@@ -19,7 +19,7 @@ export default function ClosingCalculator() {
     commission: "Commission earned (%)",
     split: "Brokerage share (%)",
     fees: "Transaction fees ($)",
-    reserve: "Tax reserve (%)",
+    reserve: "Set aside for taxes (%)",
     cap: "Remaining brokerage cap ($, optional)",
   };
   return (
@@ -51,7 +51,7 @@ export default function ClosingCalculator() {
           ["Gross commission", gross],
           ["Brokerage share", share],
           ["Transaction fees", Number(values.fees)],
-          ["Estimated tax reserve", reserve],
+          ["Amount set aside for taxes", reserve],
         ].map(([label, value]) => (
           <div className="flex justify-between py-1" key={label}>
             <dt>{label}</dt>
