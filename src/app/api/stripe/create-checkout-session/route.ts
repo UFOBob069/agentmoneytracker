@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkoutReferral } from "@/lib/closingCircle";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { adminDb } from "../../../../lib/firebaseAdmin";
 import { stripe, STRIPE_CONFIG } from "../../../../lib/stripe";
 import { billingIdentity } from "../../../../lib/billingIdentity";
 import { ownsBillingCustomer } from "../../../../lib/billingCustomer";
 import { billingOrigin, returnPath } from "../../../../lib/offer";
+function checkoutResponse(session: { id: string; url: string | null; livemode?: boolean; metadata?: Record<string, string> | null }) {
+  const checkoutEventId = session.livemode && session.metadata?.adsAcquisition === "v1"
+    ? createHash("sha256").update("amt-checkout:" + session.id).digest("hex").slice(0, 32)
+    : undefined;
+  return NextResponse.json({ url: session.url, checkoutEventId });
+}
 export async function POST(request: NextRequest) {
   const identity = await billingIdentity(request);
   if (!identity)
@@ -124,7 +130,7 @@ export async function POST(request: NextRequest) {
         old.url &&
         (old.metadata?.couponCode || "") === (couponCode || "")
       )
-        return NextResponse.json({ url: old.url });
+        return checkoutResponse(old);
       if (old.status === "open") await client.checkout.sessions.expire(old.id);
     }
     const session = await client.checkout.sessions.create(
@@ -149,7 +155,7 @@ export async function POST(request: NextRequest) {
       { idempotencyKey: owner },
     );
     await stateRef.set({ session: session.id }, { merge: true });
-    return NextResponse.json({ url: session.url });
+    return checkoutResponse(session);
   } catch (err) {
     const kind = err instanceof Error ? err.message : "";
     if (kind === "already_active")

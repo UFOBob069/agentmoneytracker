@@ -798,6 +798,26 @@ test("Meta queues fresh Stripe-confirmed acquisitions independently from Google 
 });
 
 
+test("Meta checkout starts require a production handoff and deduplicate a reused session", async () => {
+  const { reportMetaCheckout } = load("src/lib/adsConversions.ts");
+  const calls = [];
+  global.window = {
+    location: { hostname: "preview.example" },
+    fbq: Object.assign((...args) => calls.push(args), { callMethod() {} }),
+  };
+  try {
+    const id = "a".repeat(32);
+    await reportMetaCheckout(id, "monthly");
+    window.location.hostname = "www.agentmoneytracker.com";
+    await reportMetaCheckout(undefined, "monthly");
+    await reportMetaCheckout(id, "yearly");
+    await reportMetaCheckout(id, "yearly");
+    assert.deepEqual(calls, [["track", "InitiateCheckout", {
+      content_name: "yearly subscription", currency: "USD", value: 0,
+    }, { eventID: id }]]);
+  } finally { delete global.window; }
+});
+
 test("native calculator form submissions preserve grouped dollars and cents", () => {
   const { parseEstimate, calculatorDefaults } = load("src/lib/closingEstimate.ts", {
     "./commission": { percentageClosing },
