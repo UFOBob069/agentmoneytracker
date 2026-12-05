@@ -17,6 +17,7 @@ import {
 import { auth } from "../firebase";
 import { useSubscription } from "../hooks/useSubscription";
 import { plans, returnPath, track, type Plan } from "../lib/offer";
+import { reportMetaCheckout } from "../lib/adsConversions";
 export default function AccountFlow({
   signup = false,
   partnerOffer = false,
@@ -114,8 +115,10 @@ export default function AccountFlow({
       }
       if (!res.ok)
         throw Error(data.error || "Checkout is unavailable. Please retry.");
-      if (new URL(data.url, location.origin).hostname === "checkout.stripe.com")
+      if (new URL(data.url, location.origin).hostname === "checkout.stripe.com") {
         track("begin_checkout", { plan });
+        await reportMetaCheckout(data.checkoutEventId, plan);
+      }
       location.assign(data.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout is unavailable.");

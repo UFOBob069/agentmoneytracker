@@ -19,6 +19,32 @@ function remember(key: string) {
   catch { /* In-memory deduplication still works. */ }
 }
 
+export async function reportMetaCheckout(id: unknown, plan: "monthly" | "yearly") {
+  if (!["www.agentmoneytracker.com", "agentmoneytracker.com"].includes(window.location.hostname) ||
+      typeof id !== "string" || !/^[a-f0-9]{32}$/.test(id)) return;
+  const key = "amt.meta.checkout." + id;
+  if (alreadySent(key)) return;
+  try {
+    if (typeof window.fbq?.callMethod !== "function") {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          window.removeEventListener("amt-meta-ready", finish);
+          resolve();
+        };
+        const timer = setTimeout(finish, 600);
+        window.addEventListener("amt-meta-ready", finish, { once: true });
+      });
+    }
+    if (typeof window.fbq?.callMethod !== "function" || alreadySent(key)) return;
+    window.fbq("track", "InitiateCheckout", { content_name: plan + " subscription", currency: "USD", value: 0 }, { eventID: id });
+    queued.add(key);
+    remember(key);
+    // Allow the browser pixel to dispatch before navigating to Stripe.
+    await new Promise(resolve => setTimeout(resolve, 150));
+  } catch { /* Analytics must never prevent checkout. */ }
+}
+
 function reportMeta(event: "StartTrial" | "Purchase", receipt: Receipt) {
   const key = "amt.meta." + receipt.id;
   // A browser pixel timestamps events on delivery. Avoid attributing old payments to a new visit.

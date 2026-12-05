@@ -34,7 +34,9 @@ export default function Page() {
         <h2>Analytics and advertising</h2>
         <p>
           The site uses Google Analytics, Google Ads and Meta Pixel to measure
-          visits, trial starts and first subscription payments. Google Ads and Meta can receive the first payment amount, currency and an anonymous event identifier. These services can receive browser
+          visits, checkout starts, trial starts and first subscription payments.
+          We may show a reminder ad to people who begin signup or checkout and have yet to start a trial.
+          Google Ads and Meta can receive the first payment amount, currency and an anonymous event identifier. These services can receive browser
           identifiers, page information and conversion events.
         </p>
       </section>
