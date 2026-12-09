@@ -67,8 +67,15 @@ export default function AccountFlow({
         : signup
           ? await createUserWithEmailAndPassword(auth, email, password)
           : await signInWithEmailAndPassword(auth, email, password);
-      if (getAdditionalUserInfo(result)?.isNewUser)
+      if (getAdditionalUserInfo(result)?.isNewUser) {
         track("sign_up", { method: google ? "google" : "email" });
+        try {
+          // The production pixel queues events while its library loads.
+          window.fbq?.("track", "CompleteRegistration");
+        } catch {
+          // A blocked pixel must never interrupt signup or checkout.
+        }
+      }
       if (signup) await checkout(result.user);
     } catch (err) {
       const code = (err as { code?: string }).code;
