@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { percentageClosing } from "../../lib/commission";
+import { track } from "../../lib/offer";
 import styles from "./landing.module.css";
 
 const dollars = new Intl.NumberFormat("en-US", {
@@ -59,7 +60,10 @@ export default function ClosingExample() {
                 key={s.share}
                 type="button"
                 aria-pressed={share === s.share}
-                onClick={() => setShare(s.share)}
+                onClick={() => {
+                  if (share !== s.share) track("calculator_interaction", { placement: "closing_example" });
+                  setShare(s.share);
+                }}
               >
                 {s.label}
               </button>

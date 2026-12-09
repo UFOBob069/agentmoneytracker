@@ -27,9 +27,12 @@ export function returnPath(value: string | null) {
     : "/dashboard";
 }
 export function track(name: string, fields: Record<string, unknown> = {}) {
+  let visitor: string | null = null;
+  try { visitor = localStorage.getItem("amt.visitor"); } catch { /* Storage can be blocked. */ }
   try {
     window.gtag?.("event", name, {
-      visitor_id: localStorage.getItem("amt.visitor"),
+      send_to: "G-XKP9S9CNKJ",
+      ...(visitor ? { visitor_id: visitor } : {}),
       ...fields,
     });
   } catch {

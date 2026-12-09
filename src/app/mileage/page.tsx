@@ -8,7 +8,7 @@ import { db } from "../../firebase";
 import { collection, getDoc, addDoc, query, where, onSnapshot, Timestamp, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { useWorkspaceUser } from "../../components/SubscriptionGuard";
 import LedgerExport from "../../components/LedgerExport";
-import {entrySaved} from "../../components/Funnel";
+import {entrySaved} from "../../lib/entrySaved";
 import {localDay,mileageRate} from "../../lib/ledger";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;

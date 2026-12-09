@@ -2,9 +2,10 @@
 import NumberField from "./NumberField";
 import { estimateClosing, calculatorDefaults } from "../lib/closingEstimate";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { track } from "../lib/offer";
 export default function ClosingCalculator() {
+  const edited = useRef(false);
   const [values, set] = useState(calculatorDefaults);
   const {
     gross,
@@ -41,7 +42,13 @@ export default function ClosingCalculator() {
               }
               step="any"
               value={values[k]}
-              onValueChange={value => set({ ...values, [k]: value })}
+              onValueChange={value => {
+                if (!edited.current) {
+                  edited.current = true;
+                  track("calculator_interaction");
+                }
+                set({ ...values, [k]: value });
+              }}
             />
           </label>
         ))}

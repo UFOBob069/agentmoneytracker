@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw } from "lucide-react";
+import { track } from "../lib/offer";
 import Link from "next/link";
 import styles from "./DashboardDemo.module.css";
 
@@ -49,6 +50,7 @@ export default function DashboardDemo({ calculatorHref = "#calculator" }: { calc
   function playFrom(seconds: number) {
     const video = player.current;
     if (!video) return;
+    track("demo_interaction", { chapter_start: seconds });
     touched.current = true;
     if (video.readyState >= 1) video.currentTime = seconds;
     else queuedSeek.current = seconds;
@@ -62,7 +64,7 @@ export default function DashboardDemo({ calculatorHref = "#calculator" }: { calc
       <div className={styles.intro}>
         <div>
           <p className="eyebrow">Product walkthrough · 23 seconds</p>
-          <h2 id="demo-title">Follow a $400,000 closing.</h2>
+          <h2 data-funnel-section="demo" id="demo-title">Follow a $400,000 closing.</h2>
         </div>
         <p>
           See a commission turn into take-home pay, then watch what one MLS bill

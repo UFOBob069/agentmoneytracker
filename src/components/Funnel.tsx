@@ -1,57 +1,38 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { auth } from "../firebase";
 import { track } from "../lib/offer";
-export function entrySaved(type: "expense" | "deal" | "mileage", id: string) {
-  track("entry_saved", { entry_type: type });
-  const user = auth.currentUser;
-  if (user)
-    void user
-      .getIdToken()
-      .then((token) =>
-        fetch("/api/first-entry", {
-          method: "POST",
-          keepalive: true,
-          headers: {
-            Authorization: "Bearer " + token,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ type, id }),
-        }),
-      )
-      .catch(() => {});
-}
+const marketingPages = ["/", "/for-agents", "/signup", "/commission-calculator", "/agent-expense-worksheet"];
+
 export default function Funnel() {
   const path = usePathname();
   useEffect(() => {
+    if (!marketingPages.includes(path)) return;
     try {
-      let visitor = localStorage.getItem("amt.visitor");
-      if (!visitor) {
-        visitor = crypto.randomUUID();
-        localStorage.setItem("amt.visitor", visitor);
+      if (!localStorage.getItem("amt.visitor")) {
+        localStorage.setItem("amt.visitor", crypto.randomUUID());
       }
-      if (
-        [
-          "/",
-          "/signup",
-          "/commission-calculator",
-          "/for-agents",
-          "/agent-expense-worksheet",
-        ].includes(path)
-      ) {
-        // Queue before the Google tag finishes loading.
-        const params = { visitor_id: visitor, page_path: path };
-        if (typeof window.gtag === "function") track("funnel_visit", params);
-        else {
-          const send = () => track("funnel_visit", params);
-          window.addEventListener("amt-analytics-ready", send, { once: true });
-          return () => window.removeEventListener("amt-analytics-ready", send);
-        }
-      }
-    } catch {
-      /* Tracking is optional when storage is unavailable. */
+    } catch { /* Anonymous events also work without visitor storage. */ }
+    track("funnel_visit", { page_path: path });
+    if (path === "/signup") return;
+
+    function onClick(event: MouseEvent) {
+      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[data-trial-placement]");
+      if (link) track("trial_cta_click", { page_path: path, placement: link.dataset.trialPlacement });
     }
+    document.addEventListener("click", onClick, true);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.5) continue;
+        track("landing_section_view", { page_path: path, section_name: (entry.target as HTMLElement).dataset.funnelSection });
+        observer?.unobserve(entry.target);
+      }
+    }, { threshold: 0.5 });
+    document.querySelectorAll("[data-funnel-section]").forEach(el => observer?.observe(el));
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("click", onClick, true);
+    };
   }, [path]);
   return null;
 }

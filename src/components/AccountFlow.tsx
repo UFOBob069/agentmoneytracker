@@ -43,10 +43,12 @@ export default function AccountFlow({
     setPlan(q.get("plan") === "yearly" ? "yearly" : "monthly");
     setNext(returnPath(q.get("next")));
     setReady(true);
-    if (q.has("canceled"))
+    if (q.get("canceled") === "1") {
+      track("checkout_cancel_return", { plan: q.get("plan") === "yearly" ? "yearly" : "monthly" });
       setMessage(
         "Checkout was canceled. Your plan selection is ready when you are.",
       );
+    }
   }, []);
   useEffect(() => {
     if (ready && user && !loading && !accessError && (!signup || active))
@@ -58,6 +60,7 @@ export default function AccountFlow({
     setMessage(
       google ? "Choose your Google account in the sign-in window." : "",
     );
+    if (signup) track("signup_attempt", { method: google ? "google" : "email", plan });
     try {
       const result = google
         ? await signInWithPopup(auth, new GoogleAuthProvider())
@@ -69,6 +72,7 @@ export default function AccountFlow({
       if (signup) await checkout(result.user);
     } catch (err) {
       const code = (err as { code?: string }).code;
+      if (signup) track("signup_error", { method: google ? "google" : "email", reason: code === "auth/popup-closed-by-user" ? "popup_closed" : code === "auth/email-already-in-use" ? "existing_account" : "auth_error" });
       setError(
         code === "auth/email-already-in-use"
           ? "This email already has an account. Sign in below to continue."
@@ -87,6 +91,7 @@ export default function AccountFlow({
     setBusy(true);
     setError("");
     try {
+      track("checkout_request", { plan });
       let visitor: string | null = null;
       try {
         visitor = localStorage.getItem("amt.visitor");
@@ -121,6 +126,7 @@ export default function AccountFlow({
       }
       location.assign(data.url);
     } catch (err) {
+      track("checkout_error", { plan });
       setError(err instanceof Error ? err.message : "Checkout is unavailable.");
       setBusy(false);
     }

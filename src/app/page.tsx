@@ -37,7 +37,7 @@ export default function Home() {
           <div className="hero-offer">
             <div className="hero-buttons">
               <Link href="#calculator" className="action hero-calculate">Calculate my take-home</Link>
-              <Link href="/signup" className="action hero-trial">Start my free trial</Link>
+              <Link data-trial-placement="hero" href="/signup" className="action hero-trial">Start my free trial</Link>
             </div>
             <p><strong>$0 today · 30 days free · Cancel anytime</strong>
               <span>Card required. Then $4.97/month or $49.99/year.</span>
@@ -114,7 +114,7 @@ export default function Home() {
         className="wrapper agent-quotes"
       >
         <p className="eyebrow">Agent testimonials</p>
-        <h2 id="agent-quotes" data-reveal>In agents’ own words.</h2>
+        <h2 data-funnel-section="testimonials" id="agent-quotes" data-reveal>In agents’ own words.</h2>
         <p className="customer-deal-count">{customerDealCount}</p>
         <div className="quote-grid">
           {testimonials.map(({ name, role, quote }) => (
@@ -143,7 +143,7 @@ export default function Home() {
         <div className="wrapper">
           <div className="pricing-intro" data-reveal>
             <p className="eyebrow">Pricing</p>
-            <h2 id="plan-heading">Choose your billing cycle.</h2>
+            <h2 data-funnel-section="pricing" id="plan-heading">Choose your billing cycle.</h2>
             <p>
               Both plans include deals, expenses, receipts, mileage, planning,
               and CSV exports.
@@ -186,7 +186,7 @@ export default function Home() {
                   </div>
                   <Link
                     className="action"
-                    href={"/signup?plan=" + id}
+                    data-trial-placement={`pricing_${id}`} href={"/signup?plan=" + id}
                     aria-label={
                       "Start my free trial with " +
                       plan.label.toLowerCase() +
