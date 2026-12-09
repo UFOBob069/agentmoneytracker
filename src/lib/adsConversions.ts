@@ -95,6 +95,17 @@ export function reportAdsReceipts(
     if (alreadySent(key)) continue;
     queued.add(key);
     const send = () => {
+      const analyticsKey = "amt.ga4." + receipt.id;
+      if (Date.now() - receipt.at < day && !alreadySent(analyticsKey)) {
+        queued.add(analyticsKey);
+        window.gtag("event", kind === "adsTrial" ? "trial_started" : "purchase", {
+          send_to: "G-XKP9S9CNKJ",
+          transaction_id: receipt.id,
+          value: receipt.value,
+          currency: "USD",
+          event_callback: () => remember(analyticsKey),
+        });
+      }
       window.gtag("event", "conversion", {
         send_to: destination,
         transaction_id: receipt.id,

@@ -659,9 +659,9 @@ test("the production tag queues verified receipts once and excludes ordinary vis
     reportAdsReceipts({ adsTrial: r });
     const payment = { ...r, id: "b".repeat(32), value: 49.99 };
     reportAdsReceipts({ adsFirstPayment: payment });
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 4);
     assert.deepEqual(
-      calls.map((x) => [x[0], x[1], x[2].send_to, x[2].value, x[2].currency]),
+      calls.filter(x => x[1] === "conversion").map((x) => [x[0], x[1], x[2].send_to, x[2].value, x[2].currency]),
       [
         [
           "event",
@@ -679,10 +679,13 @@ test("the production tag queues verified receipts once and excludes ordinary vis
         ],
       ],
     );
+    assert.deepEqual(calls.filter(x => x[2].send_to === "G-XKP9S9CNKJ").map(x => [x[1], x[2].value]), [
+      ["trial_started", 0], ["purchase", 49.99],
+    ]);
     load("src/lib/adsConversions.ts").reportAdsReceipts({
       adsFirstPayment: payment,
     });
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 4);
   } finally {
     delete global.window;
     delete global.localStorage;

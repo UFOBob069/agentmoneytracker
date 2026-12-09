@@ -1,8 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { doc, onSnapshot } from "firebase/firestore";
-import { auth, db } from "../firebase";
+import type { User } from "firebase/auth";
 import { reportAdsReceipts } from "../lib/adsConversions";
 import type { UserSubscription } from "../lib/stripe";
 function asDate(value: unknown): Date | undefined {
@@ -53,67 +51,82 @@ function useSubscriptionState() {
     setLoading(true);
     setError("");
     timer = setTimeout(fail, 10000);
-    const off = onAuthStateChanged(auth, (account) => {
-      const current = ++generation;
-      stop?.();
-      clearTimeout(timer);
-      setUser(account);
-      setSubscription(null);
-      setError("");
-      setLoading(!!account);
-      if (!account) return;
-      let resolved = false,
-        fallbackStarted = false;
-      async function fallback() {
-        if (!account || resolved || fallbackStarted || generation !== current)
-          return;
-        fallbackStarted = true;
+    let disposed = false;
+    let off: (() => void) | undefined;
+    async function listen() {
+      const { auth, onAuthStateChanged } = await import("../lib/firebaseAuth");
+      if (disposed) return;
+      off = onAuthStateChanged(auth, (account) => {
+        const current = ++generation;
+        stop?.();
         clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (generation === current && !resolved) fail();
-        }, 7000);
-        try {
-          const response = await fetch("/api/billing/status", {
-            cache: "no-store",
-            headers: {
-              Authorization: "Bearer " + (await account.getIdToken()),
-            },
-            signal: AbortSignal.timeout(6500),
-          });
-          if (!response.ok) throw Error();
-          const data = await response.json();
-          if (generation === current && !resolved) {
-            clearTimeout(timer);
-            show(data);
-          }
-        } catch {
-          if (generation === current && !resolved) {
-            clearTimeout(timer);
-            fail();
+        setUser(account);
+        setSubscription(null);
+        setError("");
+        setLoading(!!account);
+        if (!account) return;
+        let resolved = false,
+          fallbackStarted = false;
+        async function fallback() {
+          if (!account || resolved || fallbackStarted || generation !== current)
+            return;
+          fallbackStarted = true;
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if (generation === current && !resolved) fail();
+          }, 7000);
+          try {
+            const response = await fetch("/api/billing/status", {
+              cache: "no-store",
+              headers: {
+                Authorization: "Bearer " + (await account.getIdToken()),
+              },
+              signal: AbortSignal.timeout(6500),
+            });
+            if (!response.ok) throw Error();
+            const data = await response.json();
+            if (generation === current && !resolved) {
+              clearTimeout(timer);
+              show(data);
+            }
+          } catch {
+            if (generation === current && !resolved) {
+              clearTimeout(timer);
+              fail();
+            }
           }
         }
-      }
-      timer = setTimeout(fallback, 3500);
-      stop = onSnapshot(
-        doc(db, "userSubscriptions", account.uid),
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (current !== generation || snap.metadata.fromCache) return;
-          resolved = true;
-          clearTimeout(timer);
-          show(snap.data());
-        },
-        () => {
-          resolved = false;
-          fallbackStarted = false;
-          void fallback();
-        },
-      );
-    });
+        timer = setTimeout(fallback, 3500);
+        async function watchSubscription() {
+          const [{ db }, { doc, onSnapshot }] = await Promise.all([
+            import("../firebase"), import("firebase/firestore"),
+          ]);
+          if (!account || current !== generation) return;
+          stop = onSnapshot(
+            doc(db, "userSubscriptions", account.uid),
+            { includeMetadataChanges: true },
+            (snap) => {
+              if (current !== generation || snap.metadata.fromCache) return;
+              resolved = true;
+              clearTimeout(timer);
+              show(snap.data());
+            },
+            () => {
+              resolved = false;
+              fallbackStarted = false;
+              void fallback();
+            },
+          );
+        }
+        void watchSubscription().catch(fallback);
+      });
+    }
+    void listen().catch(() => { if (!disposed) fail(); });
     return () => {
+      disposed = true;
       generation++;
       clearTimeout(timer);
-      off();
+      off?.();
       stop?.();
     };
   }, [attempt]);

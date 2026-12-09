@@ -5,9 +5,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { signOut } from "firebase/auth";
 import { useSubscription } from "../hooks/useSubscription";
-import { auth } from "../firebase";
 
 export default function Header({ children }: { children: React.ReactNode }) {
   const { user, active, subscription, loading, error } = useSubscription();
@@ -19,7 +17,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
   const home = path === "/";
   const finishSignup = user && !loading && !error && !active && !subscription?.status;
   const identity = user?.displayName?.trim() || user?.email || "Account";
-  const trialButton = <Link className="action small header-trial" href="/signup">Start my free trial</Link>;
+  const trialButton = <Link data-trial-placement="header" className="action small header-trial" href="/signup">Start my free trial</Link>;
   if (path === "/for-agents" && !user) {
     return (
       <>
@@ -88,7 +86,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
               <>
                 <Link href="/signin">Sign in</Link>
                 {!home && (
-                  <Link className="action small" href="/signup">
+                  <Link data-trial-placement="header" className="action small" href="/signup">
                     Start my free trial
                   </Link>
                 )}
@@ -117,6 +115,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
                     setSignOutError("");
                     flushSync(() => setSigningOut(true));
                     try {
+                      const { auth, signOut } = await import("../lib/firebaseAuth");
                       await signOut(auth);
                       window.location.replace("/");
                     } catch {

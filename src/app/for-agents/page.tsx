@@ -55,7 +55,7 @@ export default function Agents() {
       <section className={styles.story} aria-labelledby="workflow-heading">
         <div className={styles.sectionInner}>
           <p className={styles.kicker}>From the closing table to tax time</p>
-          <h2 id="workflow-heading">
+          <h2 data-funnel-section="features" id="workflow-heading">
             One place for the money side of being an agent.
           </h2>
           <div className={styles.benefits}>
@@ -77,7 +77,7 @@ export default function Agents() {
       <section className={styles.proof} aria-labelledby="proof-heading">
         <div className={styles.sectionInner}>
           <p className={styles.kicker}>Agent testimonials</p>
-          <h2 id="proof-heading">In agents’ own words.</h2>
+          <h2 data-funnel-section="testimonials" id="proof-heading">In agents’ own words.</h2>
           <p className="customer-deal-count">{customerDealCount}</p>
             <div className={styles.quotes}>
             {testimonials.slice(0, 2).map(({ name, role, quote }) => (
@@ -98,7 +98,7 @@ export default function Agents() {
       <section className={styles.close} aria-labelledby="offer-heading">
         <div>
           <p className={styles.kicker}>Your first 30 days</p>
-          <h2 id="offer-heading">
+          <h2 data-funnel-section="offer" id="offer-heading">
             Bring one closing.
             <br />
             See your real numbers.

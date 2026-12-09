@@ -11,7 +11,7 @@ import {percentageClosing} from "../../lib/commission";
 import { estimateClosing, parseEstimate, type ClosingEstimate } from "../../lib/closingEstimate";
 import QuickSplit from "../../components/QuickSplit";
 import LedgerExport from "../../components/LedgerExport";
-import {entrySaved} from "../../components/Funnel";
+import {entrySaved} from "../../lib/entrySaved";
 import {localDay} from "../../lib/ledger";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Funnel from "../components/Funnel";
 import Header from "./Header";
+import AnalyticsBootstrap from "../components/AnalyticsBootstrap";
 import Analytics from "../components/Analytics";
 import { SubscriptionProvider } from "../hooks/useSubscription";
 
@@ -22,6 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head><AnalyticsBootstrap /></head>
       <body className="brand-app min-h-screen">
         <Analytics />
         <Funnel />

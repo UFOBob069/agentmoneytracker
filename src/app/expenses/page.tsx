@@ -26,7 +26,7 @@ import {
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { useWorkspaceUser } from "../../components/SubscriptionGuard";
 import LedgerExport from "../../components/LedgerExport";
-import {entrySaved} from "../../components/Funnel";
+import {entrySaved} from "../../lib/entrySaved";
 import {localDay} from "../../lib/ledger";
 
 const standardCategories = [
