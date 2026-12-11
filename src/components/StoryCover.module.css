@@ -31,7 +31,7 @@
   text-transform: uppercase;
   color: #ffda8e;
 }
-.copy h1 {
+.cover .copy h1 {
   color: #fffdf6;
   max-width: 15ch;
   margin: 10px 0;
@@ -67,3 +67,4 @@
   .cover::before { background: linear-gradient(0deg, #10372c 30%, #10372cfa 49%, #10372cef 62%, #10372c5e 83%, transparent); }
   .copy { padding: 18px 20px 24px; }
 }
+
