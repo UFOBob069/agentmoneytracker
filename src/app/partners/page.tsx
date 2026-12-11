@@ -1,3 +1,6 @@
+import ScrollSections from "../../components/ScrollSections";
+import StoryCover from "../../components/StoryCover";
+import feed from "../home-feed.module.css";
 import PartnerDesk from "./PartnerDesk";
 import styles from "./partners.module.css";
 
@@ -9,58 +12,48 @@ export const metadata = {
 };
 export default function Partners() {
   return (
-    <main className={styles.page}>
-      <section className={styles.hero}>
-        <div>
-          <p className="eyebrow">Agent Money Tracker partner program</p>
-          <h1>Closing Circle</h1>
-          <p className={styles.lead}>
-            Give the agents in your circle <strong>60 days free</strong> to track
-            their take-home pay. When they subscribe, you earn a share every
-            time they renew.
-          </p>
-          <a href="#join" className="action">
-            Get my partner link →
-          </a>
-          <small>
-            Free to join. Open to agents with or without a subscription.
-          </small>
-        </div>
-        <aside className={styles.statement}>
-          <h2><strong>15%</strong> of every subscription payment</h2>
-          <p>Earn on the first payment and every monthly or annual renewal
-            for as long as your referred agent stays subscribed.</p>
-          <p className={styles.noLimit}>One link. No limit on how many agents you can refer.</p>
-        </aside>
-      </section>
-      <section className={styles.details}>
-        <article>
-          <h2>Give an extra month</h2>
-          <p>
-            Your link gives eligible new subscribers 60 days free instead of 30.
-            A card is required at checkout. They can cancel in Settings before
-            the trial ends.
-          </p>
+    <ScrollSections className={styles.page}>
+      <StoryCover
+        image="/stories/closing-keys.webp"
+        eyebrow="Agent Money Tracker partner program"
+        title="Closing Circle"
+      >
+        <p>Give another agent 60 days free. Earn <strong>15% of every subscription payment</strong> for as long as they stay subscribed.</p>
+        <a href="#join">Get my partner link <span aria-hidden="true">→</span></a>
+        <small>Free to join, even without a subscription.</small>
+      </StoryCover>
+
+      <section className={feed.feed} aria-label="How referrals work">
+        <article className={feed.post} data-reveal>
+          <div className={styles.passFrame}>
+            <div className={styles.pass}>
+              <span>Closing Circle guest pass</span>
+              <strong>60 days</strong>
+              <span>Agent Money Tracker trial</span>
+            </div>
+          </div>
+          <div className={feed.caption}>
+            <p>What your agent gets</p>
+            <h2>Give them an extra month.</h2>
+            <p>Your link gives eligible new subscribers 60 days to try the workspace instead of 30. A card is required. They can cancel in Settings before the trial ends.</p>
+          </div>
         </article>
-        <article>
-          <h2>Keep credit for your introduction</h2>
-          <p>
-            If an agent switches from monthly to annual billing, their next
-            payment still earns you a commission. If they cancel and later
-            resubscribe with the same account, you earn again.
-          </p>
-        </article>
-        <article>
-          <h2>Help shape the product</h2>
-          <p>
-            Partners get a direct line to the team. Product suggestions from the
-            Circle get priority review, from commission splits to the expenses
-            agents miss.
-          </p>
+        <article className={feed.post} data-reveal>
+          <div className={styles.renewal}>
+            <span>Your share per payment</span>
+            <strong>15%</strong>
+            <p>First payment <span aria-hidden="true">↗</span> Every renewal</p>
+          </div>
+          <div className={feed.caption}>
+            <p>What you earn</p>
+            <h2>One introduction can keep paying.</h2>
+            <p>Earn on monthly and annual payments, with no limit on referrals. If an agent cancels and later rejoins with the same account, you earn again.</p>
+          </div>
         </article>
       </section>
       <section id="join" className={styles.desk}>
         <PartnerDesk />
+        <p className={styles.feedback}><strong>Have a product idea?</strong> Circle members get priority review. Send suggestions directly from your partner desk.</p>
       </section>
       <details className={styles.terms}>
         <summary>Referral and payout terms</summary>
@@ -82,6 +75,6 @@ export default function Partners() {
           people who would welcome your recommendation.
         </p>
       </details>
-    </main>
+    </ScrollSections>
   );
 }
