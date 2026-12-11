@@ -2,7 +2,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { track } from "../lib/offer";
-const marketingPages = ["/", "/for-agents", "/signup", "/commission-calculator", "/agent-expense-worksheet"];
+const marketingPages = ["/", "/my-commission", "/for-agents", "/signup", "/commission-calculator", "/agent-expense-worksheet"];
 
 export default function Funnel() {
   const path = usePathname();

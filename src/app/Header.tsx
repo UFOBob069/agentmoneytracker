@@ -18,6 +18,17 @@ export default function Header({ children }: { children: React.ReactNode }) {
   const finishSignup = user && !loading && !error && !active && !subscription?.status;
   const identity = user?.displayName?.trim() || user?.email || "Account";
   const trialButton = <Link data-trial-placement="header" className="action small header-trial" href="/signup">Start my free trial</Link>;
+  if (path === "/my-commission") {
+    return <>
+      <header className="brand-header">
+        <div className="nav-inner">
+          <Link className="wordmark" href="/"><span className="brand-mark" aria-hidden="true" />Agent Money Tracker</Link>
+          <Link href={user ? "/dashboard" : "/signin"}>{user ? "Dashboard" : "Sign in"}</Link>
+        </div>
+      </header>
+      {children}
+    </>;
+  }
   if (path === "/for-agents" && !user) {
     return (
       <>
