@@ -39,9 +39,9 @@
 .statement div { padding-block: 5px; font-size: .94rem; }
 .statement .gross { border-bottom: 1px dashed #bbc9c0; padding-bottom: 12px; margin-bottom: 8px; font-weight: 680; font-size: 1.04rem; }
 .gross dd { font-size: 1.45rem; letter-spacing: -.045em; }
-.total { padding: 14px 16px; border-radius: 8px; background: #123f32; color: #fff; align-items: center; }
+.total { padding: 12px 0 4px; border-top: 2px solid #29523e; color: #123f32; align-items: center; }
 .total span { font-weight: 600; line-height: 1.2; }
-.total strong { color: #dcf6a9; font-size: clamp(1.55rem, 3.2vw, 2.4rem); letter-spacing: -.05em; overflow-wrap: anywhere; }
+.total strong { font-size: clamp(1.85rem, 3.2vw, 2.6rem); letter-spacing: -.05em; overflow-wrap: anywhere; }
 .editor { margin: 6px 0 12px; }
 .editor summary { cursor: pointer; padding-block: 12px; color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -49,8 +49,8 @@
 .fields input { display: block; width: 100%; border: 1px solid #92a89a; border-radius: 6px; padding: 9px; margin-top: 4px; font-size: 1rem; }
 .editor p, .terms, .quote figcaption { font-size: .8rem; line-height: 1.5; color: var(--muted); }
 .editor p, .terms { margin-top: 12px; }
-.save { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; background: var(--green); color: white; border-radius: 8px; font-weight: 700; }
-.save:hover { background: #093c28; }
+.save { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; background: var(--signup-color); color: #281c10; border: 2px solid #382416; box-shadow: 0 3px 0 #382416; border-radius: 9px; font-weight: 780; }
+.save:hover { background: var(--signup-hover); }
 .save:disabled { opacity: .55; }
 .quote { grid-area: quote; margin-top: 28px; border-left: 3px solid #a2ba7e; padding-left: 16px; max-width: 40ch; }
 .quote div { color: #866018; letter-spacing: .09em; }

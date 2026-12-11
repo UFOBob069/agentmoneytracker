@@ -1,0 +1,43 @@
+.hero { align-items: center; }
+.heroActions { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 20px 0 10px; }
+.signup { background: var(--signup-color); color: #281c10; border: 2px solid #382416; border-radius: 9px; box-shadow: 0 3px 0 #382416; padding: 13px 18px; font-weight: 780; display: inline-flex; align-items: center; gap: 10px; }
+.signup:hover { background: var(--signup-hover); }
+.heroActions a + a, .caption a, .caption summary, .fit summary, .cover summary { text-decoration: underline; text-underline-offset: .2em; font-size: .9rem; font-weight: 650; }
+.hero p.trialTerms { font-size: .82rem; color: var(--muted); max-width: 44ch; }
+.cover, .post { background: white; overflow: clip; border: 1px solid #c6cfc4; border-radius: 16px; }
+.cover img, .post img { width: 100%; height: 100%; object-fit: cover; }
+.cover img { height: auto; aspect-ratio: 1.75; }
+.cover figcaption { padding: 16px 22px; }
+.cover figcaption > p, .caption > p:first-child, .receipt figcaption { font-size: .76rem; text-transform: uppercase; letter-spacing: .085em; font-weight: 750; }
+.cover figcaption > div, .cover dl div, .receipt dl div { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
+.cover figcaption > div { padding: 6px 0; font-weight: 620; }
+.cover strong { color: var(--green); font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.04em; }
+.cover dl { margin: 12px 0; font-size: .88rem; }
+.cover details p, .caption details p { font-size: .86rem; line-height: 1.45; }
+.feed { width: min(100% - 40px, 950px); margin: 0 auto; display: grid; gap: clamp(18px, 3vw, 36px); }
+.post { display: grid; grid-template-columns: 1fr 1fr; }
+.post img { min-height: 0; aspect-ratio: 1.5; }
+.caption { padding: clamp(20px, 3.2vw, 42px); align-self: center; }
+.caption > p:first-child { color: var(--green); }
+.post .caption h2 { margin: 8px 0; font: 760 clamp(1.65rem, 3.4vw, 2.65rem)/1.04 var(--font-site); letter-spacing: -.045em; text-wrap: balance; }
+.caption > p:not(:first-child) { font-size: 1rem; line-height: 1.45; }
+.caption a, .caption details { display: block; margin-top: 12px; color: var(--green); }
+.receiptFrame { background: #dedbbb; display: grid; place-items: center; padding: 23px; min-height: 220px; }
+.receipt { width: min(100%, 260px); background: #fffdf5; padding: 22px; transform: rotate(-3deg); box-shadow: 3px 7px 0 #6b6b452b; font-variant-numeric: tabular-nums; }
+.receipt dl { border-top: 1px dashed #969881; margin-top: 12px; padding-top: 8px; }
+.receipt dl div { padding: 4px 0; }
+.receipt dl div:last-child { border-top: 1px dashed #969881; margin-top: 8px; font-weight: 750; }
+.fit { font-size: .94rem; color: var(--green); }
+.fit ul { padding-left: 1.2rem; margin-block: 12px; list-style: disc; }
+.fit summary, .cover summary, .caption summary { cursor: pointer; width: fit-content; padding: 5px 0; }
+@media (max-width: 680px) {
+  .feed { width: calc(100% - 32px); gap: 18px; }
+  .post { grid-template-columns: minmax(0, 1fr); }
+  .post img { aspect-ratio: 2; height: auto; }
+  .receiptFrame { min-height: 180px; }
+  .heroActions { gap: 12px; margin-top: 14px; }
+  .heroActions a + a { font-size: .84rem; }
+  .cover figcaption { padding: 12px 16px; }
+  .reviews.reviews { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 84%; gap: 18px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 12px; }
+  .reviews figure { scroll-snap-align: start; }
+}

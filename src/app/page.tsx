@@ -1,8 +1,9 @@
-import FeatureShowcase, { AgentFitAndCap } from "../components/FeatureShowcase";
+import FeatureShowcase from "../components/FeatureShowcase";
 import DashboardDemo from "../components/DashboardDemo";
 import HomepageSections from "../components/HomepageSections";
 import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
+import styles from "./home-feed.module.css";
 import Link from "next/link";
 import { customerDealCount, testimonials } from "../lib/testimonials";
 import { plans } from "../lib/offer";
@@ -25,66 +26,42 @@ const equivalent = asDollars(annualCents / 12);
 export default function Home() {
   return (
     <HomepageSections>
-      <section id="overview" className="hero wrapper">
+      <section id="overview" className={`hero wrapper ${styles.hero}`}>
         <div className="hero-copy">
           <p className="hero-audience">
             For 1099 real estate agents on a split and cap.
           </p>
           <h1>Your commission check isn&apos;t your take-home.</h1>
           <p className="lead">
-            See what&apos;s left after your split, cap, fees, and what to set aside for taxes. For 1099 real estate agents.
+            See what stays with you after your brokerage split, fees, and what you set aside for taxes.
           </p>
-          <div className="hero-offer">
-            <div className="hero-buttons">
-              <Link href="#calculator" className="action hero-calculate">Calculate my take-home</Link>
-              <Link data-trial-placement="hero" href="/signup" className="action hero-trial">Start my free trial</Link>
-            </div>
-            <p><strong>$0 today · 30 days free · Cancel anytime</strong>
-              <span>Card required. Then $4.97/month or $49.99/year.</span>
-            </p>
+          <div className={styles.heroActions}>
+            <Link data-trial-placement="hero" href="/signup" className={styles.signup}>Sign up for my free trial <span aria-hidden="true">→</span></Link>
+            <Link href="#calculator">Try the calculator</Link>
           </div>
+          <p className={styles.trialTerms}>30 days free · Card required · Then $4.97/month on the monthly plan.</p>
         </div>
-        <aside className="statement" aria-label="Example closing statement">
-          <div className="statement-head">
-            <span className="eyebrow">Example closing statement</span>
-            <span aria-hidden="true">⌂</span>
-          </div>
-          <div className="property-heading">
-            <div>
-              <h2>$416,700 closing</h2>
-              <p>2.7% illustrative commission · 80/20 split</p>
-            </div>
-            <Image
-              src="/park-avenue.webp"
-              alt=""
-              width={150}
-              height={100}
-              priority
-              className="property-portrait"
-            />
-          </div>
-          <dl>
-            {[
-              ["Gross commission", currency.format(closing.gross)],
-              ["Brokerage share · 20%", "−" + currency.format(closing.brokerage)],
-              ["Transaction fee", "−$200.00"],
-              ["Set aside for taxes · 25%", "−" + currency.format(closing.taxes)],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="closing-cap-progress">Cap progress: $2,250 of $16,000.</p>
-          <div className="statement-total">
-            <span>Estimated take-home</span>
-            <strong>{currency.format(closing.takeHome)}</strong>
-          </div>
-          <p className="closing-source">Sale price based on the October 2026 U.S. median for existing homes. <a href="https://www.nar.realtor/newsroom/existing-home-sales-decreased-5-5-percent-october-nar-report">Source: NAR</a></p>
-        </aside>
+        <figure className={styles.cover}>
+          <Image src="/stories/sold-sign.webp" width={960} height={676} priority sizes="(max-width: 760px) 94vw, 480px" alt="Red SOLD sign in front of a home" />
+          <figcaption>
+            <p>Example · $416,700 closing</p>
+            <div><span>Estimated take-home</span><strong>{currency.format(closing.takeHome)}</strong></div>
+            <details>
+              <summary>See the breakdown</summary>
+              <dl>
+                {[
+                  ["Gross commission at 2.7%", closing.gross],
+                  ["Brokerage share at 20%", -closing.brokerage],
+                  ["Transaction fee", -200],
+                  ["Set aside for taxes at 25%", -closing.taxes],
+                ].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{currency.format(Number(v))}</dd></div>)}
+              </dl>
+              <p>Cap progress: $2,250 of $16,000.</p>
+            </details>
+          </figcaption>
+        </figure>
       </section>
-      <AgentFitAndCap />
+      <FeatureShowcase />
       <section id="demo" className="wrapper showcase" data-reveal>
         <DashboardDemo />
       </section>
@@ -93,21 +70,11 @@ export default function Home() {
           <div data-reveal>
             <p className="eyebrow">Free commission calculator</p>
             <h2>Run your next closing.</h2>
-            <p>
-              Use the rate you negotiated and your brokerage’s share. Adjust the
-              numbers as often as you like. Create an account when you’re ready
-              to save.
-            </p>
-            <aside className="quarterly-dates">
-              <h3>What should I set aside for taxes?</h3>
-              <p>No one withholds taxes from commission checks in a typical 1099 arrangement. Try a percentage in the calculator to see what you can spend and what to keep for your next payment.</p>
-              <p>Federal estimated tax payments are generally due <strong>Apr 15, Jun 15, Sep 15, and Jan 15</strong>. The January payment is for the previous tax year. Weekend and holiday deadlines move to the next business day. <a href="https://www.irs.gov/faqs/estimated-tax/individuals">IRS payment dates</a></p>
-            </aside>
+            <p>Enter your deal terms to see what you could take home.</p>
           </div>
           <ClosingCalculator />
         </div>
       </section>
-      <FeatureShowcase />
       <section
         id="reviews"
         aria-labelledby="agent-quotes"
@@ -116,7 +83,7 @@ export default function Home() {
         <p className="eyebrow">Agent testimonials</p>
         <h2 data-funnel-section="testimonials" id="agent-quotes" data-reveal>In agents’ own words.</h2>
         <p className="customer-deal-count">{customerDealCount}</p>
-        <div className="quote-grid">
+        <div className={`quote-grid ${styles.reviews}`} role="region" aria-label="Agent testimonials" tabIndex={0}>
           {testimonials.map(({ name, role, quote }) => (
             <figure key={name} data-reveal>
               <span
@@ -216,6 +183,10 @@ export default function Home() {
             automatic brokerage connection. Use your own split, cap and royalty
             terms with eXp, Keller Williams, RE/MAX or any other brokerage.
           </p>
+        </details>
+        <details>
+          <summary>When are quarterly estimated taxes due?</summary>
+          <p>No one withholds taxes from commission checks in a typical 1099 arrangement. Federal estimates are generally due Apr 15, Jun 15, Sep 15, and Jan 15. Weekends and holidays can move the deadline. <a href="https://www.irs.gov/faqs/estimated-tax/individuals">IRS payment dates</a></p>
         </details>
         <details>
           <summary>When will I be charged?</summary>

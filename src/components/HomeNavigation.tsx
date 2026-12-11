@@ -4,10 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 const sections = [
   { id: "overview", label: "Overview" },
-  { id: "agent-fit", label: "Agent fit" },
+  { id: "features", label: "Agent stories" },
   { id: "demo", label: "Demo" },
   { id: "calculator", label: "Calculator" },
-  { id: "features", label: "Features" },
   { id: "reviews", label: "Reviews" },
   { id: "pricing", label: "Pricing" },
   { id: "faq", label: "FAQ" },
