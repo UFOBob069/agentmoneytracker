@@ -37,7 +37,7 @@ export default function ClosingExample() {
         <div className={styles.receiptHead}>
           <div>
             <p className={styles.kicker}>Example closing</p>
-            <h2 id="example-title">After the cap</h2>
+            <h2 id="example-title">Your closing statement</h2>
           </div>
           <Image
             src="/park-avenue.webp"
@@ -87,7 +87,7 @@ export default function ClosingExample() {
             <dd>−$400</dd>
           </div>
           <div>
-            <dt>Tax reserve · 25%</dt>
+            <dt>Set aside for taxes · 25%</dt>
             <dd>−{dollars.format(example.taxes)}</dd>
           </div>
         </dl>

@@ -13,20 +13,20 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
   const workspace = Boolean(user && (active || loading || error));
   const resumeBilling = !!user && !workspace && !!subscription?.status;
   const [index, setIndex] = useState(0);
-  const [pastHero, setPastHero] = useState(false);
+  const [pastTrigger, setPastTrigger] = useState(false);
   const link = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (page !== "/") return;
-    const hero = document.getElementById("overview");
-    if (!hero || typeof IntersectionObserver === "undefined") {
-      setPastHero(true);
+    const trigger = document.getElementById("home-sticky-trigger");
+    if (!trigger || typeof IntersectionObserver === "undefined") {
+      setPastTrigger(true);
       return;
     }
     const observer = new IntersectionObserver(([entry]) => {
-      setPastHero(entry.boundingClientRect.bottom <= 0);
+      setPastTrigger(entry.boundingClientRect.bottom <= 0);
     });
-    observer.observe(hero);
+    observer.observe(trigger);
     return () => observer.disconnect();
   }, [page]);
 
@@ -54,7 +54,7 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
   }, [user]);
 
   const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Finish signup" : messages[index];
-  if (page === "/" && !pastHero) return null;
+  if (page === "/" && !pastTrigger) return null;
 
   return (
     <Link

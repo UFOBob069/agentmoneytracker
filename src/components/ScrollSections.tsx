@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-export default function HomepageSections({
+export default function ScrollSections({
   children,
+  className,
 }: {
   children: ReactNode;
+  className: string;
 }) {
   const main = useRef<HTMLElement>(null);
 
@@ -35,7 +37,7 @@ export default function HomepageSections({
   }, []);
 
   return (
-    <main ref={main} className="editorial">
+    <main ref={main} className={className} data-scroll-sections>
       {children}
     </main>
   );

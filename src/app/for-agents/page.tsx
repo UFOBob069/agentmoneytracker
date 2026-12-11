@@ -1,7 +1,11 @@
+import ScrollSections from "../../components/ScrollSections";
 import Link from "next/link";
-import { Check, Route, ReceiptText, Wallet } from "lucide-react";
+import { Check } from "lucide-react";
 import DashboardDemo from "../../components/DashboardDemo";
 import { customerDealCount, testimonials } from "../../lib/testimonials";
+import Image from "next/image";
+import StoryCover from "../../components/StoryCover";
+import feed from "../home-feed.module.css";
 import TrialOffer from "./TrialOffer";
 import ClosingExample from "./ClosingExample";
 import styles from "./landing.module.css";
@@ -9,65 +13,56 @@ import styles from "./landing.module.css";
 export const metadata = {
   title: "Know your take-home commission | Agent Money Tracker",
   description:
-    "See how much of your next closing you can spend after your brokerage split, fees and tax reserve. Track real estate income, expenses and mileage with a 30-day free trial.",
+    "See how much of your next closing you can spend after your brokerage split, fees and what you set aside for taxes. Track real estate income, expenses and mileage with a 30-day free trial.",
   alternates: { canonical: "/for-agents" },
 };
 
-const benefits = [
-  {
-    Icon: Wallet,
-    title: "Know what you can pay yourself.",
-    copy: "Enter your brokerage split, cap and royalty. See the dollars left after fees and your tax reserve before you move money out of your business account.",
-  },
-  {
-    Icon: ReceiptText,
-    title: "See what each deal really cost.",
-    copy: "Put photography, signs and staging against the deal they belong to. Keep the receipt with the expense while you still have it.",
-  },
-  {
-    Icon: Route,
-    title: "Close the books between closings.",
-    copy: "Log the miles from your last showing, check upcoming bills against your next closing, and export your records for your accountant.",
-  },
-];
-
 export default function Agents() {
   return (
-    <main className={styles.page}>
-      <section className={styles.hero} aria-labelledby="agent-headline">
-        <div className={styles.heroCopy}>
-          <p className={styles.kicker}>
-            Commission &amp; expense tracking for real estate agents
-          </p>
-          <h1 id="agent-headline">
-            How much of your next closing <em>is yours to keep?</em>
-          </h1>
-          <p className={styles.lead}>
-            Reached your brokerage cap? On a $600,000 sale, see how much more of the commission stays with you. Track where
-            the rest goes, what to set aside for taxes, and what’s safe to pay
-            yourself.
-          </p>
-          <TrialOffer placement="hero" />
-        </div>
-        <ClosingExample />
-      </section>
+    <ScrollSections className={styles.page}>
+      <StoryCover
+        image="/stories/sold-sign.webp"
+        eyebrow="For 1099 real estate agents"
+        title="Sold. Now what can you pay yourself?"
+      >
+        <p>Follow one $600,000 closing from the brokerage split to the money you can move into your own account.</p>
+        <TrialOffer placement="hero" />
+      </StoryCover>
 
-      <section className={styles.story} aria-labelledby="workflow-heading">
-        <div className={styles.sectionInner}>
-          <p className={styles.kicker}>From the closing table to tax time</p>
-          <h2 data-funnel-section="features" id="workflow-heading">
-            One place for the money side of being an agent.
-          </h2>
-          <div className={styles.benefits}>
-            {benefits.map(({ Icon, title, copy }) => (
-              <article key={title}>
-                <Icon aria-hidden="true" size={26} strokeWidth={1.6} />
-                <h3>{title}</h3>
-                <p>{copy}</p>
-              </article>
-            ))}
+      <section className={feed.feed} aria-label="From the closing table to your next check">
+        <article className={feed.post} data-reveal>
+          <ClosingExample />
+          <div className={feed.caption}>
+            <p>Commission splits</p>
+            <h2 data-funnel-section="features">What changes when you hit your cap?</h2>
+            <p>Tap your split on the closing statement. Watch what happens to your take-home when the brokerage stops taking its share.</p>
           </div>
-        </div>
+        </article>
+        <article className={feed.post} data-reveal>
+          <div className={feed.receiptFrame}>
+            <figure className={feed.receipt}>
+              <figcaption>Open house expenses</figcaption>
+              <dl>
+                <div><dt>Flyers</dt><dd>$45</dd></div>
+                <div><dt>Staging</dt><dd>$180</dd></div>
+                <div><dt>Total spent</dt><dd>$225</dd></div>
+              </dl>
+            </figure>
+          </div>
+          <div className={feed.caption}>
+            <p>Listing expenses</p>
+            <h2>Keep the receipt with the listing.</h2>
+            <p>Snap the receipt, tag the deal and log the showing miles while the trip is fresh.</p>
+          </div>
+        </article>
+        <article className={feed.post} data-reveal>
+          <Image src="/stories/closing-keys.webp" width={960} height={659} sizes="(max-width: 680px) 94vw, 480px" alt="House keys changing hands at closing" />
+          <div className={feed.caption}>
+            <p>Between closings</p>
+            <h2>Will this check cover next month?</h2>
+            <p>Put upcoming bills next to your expected closing dates. See what you can spend while you wait for the next check.</p>
+          </div>
+        </article>
       </section>
 
       <div className={styles.film}>
@@ -79,7 +74,7 @@ export default function Agents() {
           <p className={styles.kicker}>Agent testimonials</p>
           <h2 data-funnel-section="testimonials" id="proof-heading">In agents’ own words.</h2>
           <p className="customer-deal-count">{customerDealCount}</p>
-            <div className={styles.quotes}>
+          <div className={`${styles.quotes} ${feed.reviews}`} role="region" aria-label="Agent testimonials" tabIndex={0}>
             {testimonials.slice(0, 2).map(({ name, role, quote }) => (
               <figure key={name}>
                 <span aria-label="5 out of 5 stars" role="img">
@@ -129,6 +124,6 @@ export default function Agents() {
           on every subscription payment they make.
         </p>
       </aside>
-    </main>
+    </ScrollSections>
   );
 }

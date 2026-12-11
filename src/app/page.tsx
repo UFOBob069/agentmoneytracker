@@ -1,6 +1,6 @@
 import FeatureShowcase from "../components/FeatureShowcase";
 import DashboardDemo from "../components/DashboardDemo";
-import HomepageSections from "../components/HomepageSections";
+import ScrollSections from "../components/ScrollSections";
 import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
 import styles from "./home-feed.module.css";
@@ -25,8 +25,9 @@ const equivalent = asDollars(annualCents / 12);
 
 export default function Home() {
   return (
-    <HomepageSections>
+    <ScrollSections className="editorial">
       <section id="overview" className={`hero wrapper ${styles.hero}`}>
+        <span id="home-sticky-trigger" className={styles.stickyTrigger} aria-hidden="true" />
         <div className="hero-copy">
           <p className="hero-audience">
             For 1099 real estate agents on a split and cap.
@@ -214,6 +215,6 @@ export default function Home() {
           </p>
         </details>
       </section>
-    </HomepageSections>
+    </ScrollSections>
   );
 }
