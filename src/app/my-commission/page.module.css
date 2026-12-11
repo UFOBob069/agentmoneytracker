@@ -1,0 +1,63 @@
+.page {
+  width: min(100% - 48px, 1040px);
+  margin: auto;
+  padding-block: clamp(40px, 7vw, 94px);
+  display: grid;
+  grid-template-columns: 1fr minmax(360px, .92fr);
+  grid-template-areas: "intro card" "quote card";
+  column-gap: clamp(36px, 6vw, 84px);
+  align-items: start;
+}
+.intro { grid-area: intro; }
+.kicker, .cardLabel {
+  font-size: .76rem;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.intro h1 {
+  font: 780 clamp(3rem, 5.5vw, 5rem)/.99 var(--font-site);
+  letter-spacing: -.064em;
+  margin: 18px 0;
+  text-wrap: balance;
+}
+.intro h1 span { color: var(--green); }
+.lead { color: var(--muted); font-size: 1.14rem; line-height: 1.5; max-width: 39ch; }
+.card {
+  grid-area: card;
+  padding: clamp(21px, 3vw, 34px);
+  border: 1px solid #bccbbd;
+  border-top: 5px solid var(--green);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 32px #153e2610;
+  font-variant-numeric: tabular-nums;
+}
+.statement { margin-block: 8px 16px; }
+.statement div, .total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.statement div { padding-block: 5px; font-size: .94rem; }
+.statement .gross { border-bottom: 1px dashed #bbc9c0; padding-bottom: 12px; margin-bottom: 8px; font-weight: 680; font-size: 1.04rem; }
+.gross dd { font-size: 1.45rem; letter-spacing: -.045em; }
+.total { padding: 12px 0 4px; border-top: 2px solid #29523e; color: #123f32; align-items: center; }
+.total span { font-weight: 600; line-height: 1.2; }
+.total strong { font-size: clamp(1.85rem, 3.2vw, 2.6rem); letter-spacing: -.05em; overflow-wrap: anywhere; }
+.editor { margin: 6px 0 12px; }
+.editor summary { cursor: pointer; padding-block: 12px; color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fields label { font-size: .81rem; line-height: 1.4; font-weight: 600; }
+.fields input { display: block; width: 100%; border: 1px solid #92a89a; border-radius: 6px; padding: 9px; margin-top: 4px; font-size: 1rem; }
+.editor p, .terms, .quote figcaption { font-size: .8rem; line-height: 1.5; color: var(--muted); }
+.editor p, .terms { margin-top: 12px; }
+.save { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; background: var(--signup-color); color: #281c10; border: 2px solid #382416; box-shadow: 0 3px 0 #382416; border-radius: 9px; font-weight: 780; }
+.save:hover { background: var(--signup-hover); }
+.save:disabled { opacity: .55; }
+.quote { grid-area: quote; margin-top: 28px; border-left: 3px solid #a2ba7e; padding-left: 16px; max-width: 40ch; }
+.quote div { color: #866018; letter-spacing: .09em; }
+.quote blockquote { margin-block: 6px; font-weight: 550; line-height: 1.45; }
+@media (max-width: 760px) {
+  .page { width: min(100% - 32px, 520px); grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "card" "quote"; padding-block: 25px 38px; }
+  .intro h1 { font-size: clamp(2.25rem, 8.5vw, 3rem); margin-block: 8px 10px; }
+  .lead { font-size: 1rem; line-height: 1.4; }
+  .card { margin-top: 20px; padding: 18px; }
+}

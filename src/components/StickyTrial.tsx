@@ -13,7 +13,22 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
   const workspace = Boolean(user && (active || loading || error));
   const resumeBilling = !!user && !workspace && !!subscription?.status;
   const [index, setIndex] = useState(0);
+  const [pastHero, setPastHero] = useState(false);
   const link = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (page !== "/") return;
+    const hero = document.getElementById("overview");
+    if (!hero || typeof IntersectionObserver === "undefined") {
+      setPastHero(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastHero(entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [page]);
 
   useEffect(() => {
     if (user) return;
@@ -39,27 +54,29 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
   }, [user]);
 
   const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Finish signup" : messages[index];
+  if (page === "/" && !pastHero) return null;
 
   return (
     <Link
       ref={link}
       href={workspace ? "/dashboard" : resumeBilling ? "/settings#billing" : "/signup"}
       className="floating-trial"
+      data-signup={page === "/" && !user ? true : undefined}
       onClick={() => {
         if (!workspace && !resumeBilling)
           track("trial_cta_click", {
             page_path: page,
             placement: "sticky",
-            cta_text: label,
+            cta_text: page === "/" && !user ? "Sign up for my free trial" : label,
           });
       }}
     >
       <span>
         {!user && (
-          <span className="floating-offer">30-day free trial</span>
+          <span className="floating-offer">{page === "/" ? messages[index] : "30-day free trial"}</span>
         )}
         <span key={workspace ? "dashboard" : index} className="floating-label">
-          {label}
+          {!user && page === "/" ? "Sign up for my free trial" : label}
         </span>
       </span>
       <span className="floating-arrow" aria-hidden="true">

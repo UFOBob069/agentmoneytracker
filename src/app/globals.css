@@ -6,6 +6,8 @@
   font-display: swap;
 }
 :root {
+  --signup-color: #ffb45b;
+  --signup-hover: #ffa438;
   --font-site: Inter, Arial, sans-serif;
   --ink: #172f26;
   --green: #124e39;
@@ -14,6 +16,15 @@
   --muted: #506358;
   color-scheme: light;
 }
+.home-header .nav-inner .header-trial,
+.home-pricing .billing-card .action {
+  background: var(--signup-color);
+  color: #281c10;
+  border: 2px solid #382416;
+  box-shadow: 0 3px 0 #382416;
+}
+.home-header .nav-inner .header-trial:hover,
+.home-pricing .billing-card .action:hover { background: var(--signup-hover); }
 * {
   box-sizing: border-box;
 }
@@ -761,6 +772,10 @@ html:has(.home-header) {scroll-padding-top: 113px}
   box-shadow: 0 5px 22px #122e2940;
 }
 .floating-trial:hover { background: #092d23; }
+.floating-trial[data-signup] { background:var(--signup-color); color:#281c10; border-color:#382416; }
+.floating-trial[data-signup]:hover { background:var(--signup-hover); }
+.floating-trial[data-signup] .floating-offer { color:#56341c; }
+.floating-trial[data-signup] .floating-arrow { background:#382416; color:white; }
 .floating-offer, .floating-label { display: block; }
 .floating-offer { font-size: .67rem; font-weight: 600; color: #d9efad; line-height: 1.25; }
 .floating-label { font-size: .92rem; font-weight: 700; line-height: 1.4; }
