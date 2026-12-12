@@ -53,7 +53,7 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
     };
   }, [user]);
 
-  const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Finish signup" : messages[index];
+  const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Finish signup" : "Sign up for my free trial";
   if (page === "/" && !pastTrigger) return null;
 
   return (
@@ -61,22 +61,22 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
       ref={link}
       href={workspace ? "/dashboard" : resumeBilling ? "/settings#billing" : "/signup"}
       className="floating-trial"
-      data-signup={page === "/" && !user ? true : undefined}
+      data-signup={!workspace && !resumeBilling ? true : undefined}
       onClick={() => {
         if (!workspace && !resumeBilling)
           track("trial_cta_click", {
             page_path: page,
             placement: "sticky",
-            cta_text: page === "/" && !user ? "Sign up for my free trial" : label,
+            cta_text: label,
           });
       }}
     >
       <span>
         {!user && (
-          <span className="floating-offer">{page === "/" ? messages[index] : "30-day free trial"}</span>
+          <span className="floating-offer">{messages[index]}</span>
         )}
         <span key={workspace ? "dashboard" : index} className="floating-label">
-          {!user && page === "/" ? "Sign up for my free trial" : label}
+          {label}
         </span>
       </span>
       <span className="floating-arrow" aria-hidden="true">

@@ -8,8 +8,9 @@ import styles from "./landing.module.css";
 export default function TrialOffer({
   placement,
 }: {
-  placement: "hero" | "closing";
+  placement: "hero" | "closing" | "split_example" | "testimonials";
 }) {
+  const compact = placement === "split_example" || placement === "testimonials";
   return (
     <div className={styles.offer}>
       <Link
@@ -21,11 +22,11 @@ export default function TrialOffer({
       >
         Start my free trial <ArrowRight size={19} aria-hidden="true" />
       </Link>
-      <p>
+      {!compact && <p>
         <strong>$0 today for 30 days.</strong> Card required. Then{" "}
         {plans.monthly.price}/month or {plans.yearly.price}/year. Cancel
         anytime.
-      </p>
+      </p>}
     </div>
   );
 }
