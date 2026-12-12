@@ -164,3 +164,34 @@
   padding: .5rem;
   font-size: .94rem;
 }
+
+.primaryAction, .emailSignup {
+  width: 100%;
+  min-height: 46px;
+  margin: 8px 0;
+  padding: .65rem 1rem;
+  border: 2px solid #382416;
+  border-radius: 8px;
+  background: var(--signup-color);
+  box-shadow: 0 3px 0 #382416;
+  color: #281c10;
+  font-weight: 750;
+}
+.emailSignup:hover, .primaryAction:hover:not(:disabled) { background: var(--signup-hover); }
+.primaryAction:disabled, .googleButton:disabled { cursor: wait; opacity: .75; }
+.formPanel .lead { line-height: 1.45; margin: 0 0 .7rem; }
+.formPanel fieldset { margin-top: .85rem; }
+.formPanel fieldset legend { font-size: .9rem; font-weight: 650; }
+.googleStatus { font-size: .88rem; color: var(--green); }
+
+.googleFrame {
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--signup-color);
+}
+.emailSignup {
+  width: auto;
+  display: block;
+  margin: .6rem auto;
+  font-size: .9rem;
+}

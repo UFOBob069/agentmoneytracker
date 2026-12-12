@@ -16,14 +16,14 @@
   --muted: #506358;
   color-scheme: light;
 }
-.home-header .nav-inner .header-trial,
+.brand-header .nav-inner .header-trial,
 .home-pricing .billing-card .action {
   background: var(--signup-color);
   color: #281c10;
   border: 2px solid #382416;
   box-shadow: 0 3px 0 #382416;
 }
-.home-header .nav-inner .header-trial:hover,
+.brand-header .nav-inner .header-trial:hover,
 .home-pricing .billing-card .action:hover { background: var(--signup-hover); }
 * {
   box-sizing: border-box;

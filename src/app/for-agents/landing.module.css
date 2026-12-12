@@ -25,7 +25,9 @@
 .offer {
   margin-top: 1rem;
 }
-.cta {
+.offer .cta {
+  text-decoration: none;
+  margin: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -36,6 +36,7 @@ export default function Agents() {
             <p>Commission splits</p>
             <h2 data-funnel-section="features">What changes when you hit your cap?</h2>
             <p>Tap your split on the closing statement. Watch what happens to your take-home when the brokerage stops taking its share.</p>
+            <TrialOffer placement="split_example" />
           </div>
         </article>
         <article className={feed.post} data-reveal>
@@ -87,6 +88,7 @@ export default function Agents() {
               </figure>
             ))}
           </div>
+          <TrialOffer placement="testimonials" />
         </div>
       </section>
 

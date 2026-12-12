@@ -4,6 +4,7 @@ import Image from "next/image";
 import { Check, Gift } from "lucide-react";
 import styles from "./TrialSignup.module.css";
 import { useEffect, useState } from "react";
+import { preconnect } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   GoogleAuthProvider,
@@ -14,10 +15,19 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from "firebase/auth";
-import { auth } from "../firebase";
+import { auth } from "../lib/firebaseAuth";
 import { useSubscription } from "../hooks/useSubscription";
 import { plans, returnPath, track, type Plan } from "../lib/offer";
 import { reportMetaCheckout } from "../lib/adsConversions";
+const authFailures: Record<string, { reason: string; message: string }> = {
+  "auth/popup-blocked": { reason: "popup_blocked", message: "Your browser blocked the Google window. Allow pop-ups for this site, or continue with email." },
+  "auth/popup-closed-by-user": { reason: "popup_closed", message: "The Google window closed before sign-in finished. Try again or continue with email." },
+  "auth/network-request-failed": { reason: "network_error", message: "Google or the sign-in service could not be reached. Check your connection and try again." },
+  "auth/unauthorized-domain": { reason: "unauthorized_domain", message: "Google sign-in is unavailable on this domain. You can continue with email." },
+  "auth/email-already-in-use": { reason: "existing_account", message: "This email already has an account. Sign in below to continue." },
+  "auth/weak-password": { reason: "weak_password", message: "Choose a password with at least six characters." },
+};
+
 export default function AccountFlow({
   signup = false,
   partnerOffer = false,
@@ -27,6 +37,9 @@ export default function AccountFlow({
 }) {
   const { user, active, loading, error: accessError } = useSubscription();
   const router = useRouter();
+  preconnect("https://accounts.google.com");
+  preconnect("https://apis.google.com");
+  preconnect("https://www.googleapis.com", { crossOrigin: "anonymous" });
   const [bonus, setBonus] = useState(partnerOffer);
   const trialDays = bonus ? 60 : 30;
   const [plan, setPlan] = useState<Plan>("monthly"),
@@ -37,6 +50,8 @@ export default function AccountFlow({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  const [googleError, setGoogleError] = useState("");
+  const [googlePending, setGooglePending] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -55,20 +70,28 @@ export default function AccountFlow({
       router.replace(next);
   }, [ready, user, loading, signup, active, next, router, accessError]);
   async function authenticate(google: boolean) {
+    if (busy) return;
     setBusy(true);
+    setGooglePending(google);
+    setGoogleError("");
     setError("");
-    setMessage(
-      google ? "Choose your Google account in the sign-in window." : "",
-    );
-    if (signup) track("signup_attempt", { method: google ? "google" : "email", plan });
+    setMessage("");
+    const method = google ? "google" : "email";
+    const startedAt = performance.now();
+    if (signup) track("signup_attempt", { method, plan });
     try {
       const result = google
         ? await signInWithPopup(auth, new GoogleAuthProvider())
         : signup
           ? await createUserWithEmailAndPassword(auth, email, password)
           : await signInWithEmailAndPassword(auth, email, password);
-      if (getAdditionalUserInfo(result)?.isNewUser) {
-        track("sign_up", { method: google ? "google" : "email" });
+      setGooglePending(false);
+      const newAccount = getAdditionalUserInfo(result)?.isNewUser === true;
+      if (signup) track("signup_auth_success", {
+        method, plan, new_account: newAccount, elapsed_ms: Math.round(performance.now() - startedAt),
+      });
+      if (newAccount) {
+        track("sign_up", { method });
         try {
           // The production pixel queues events while its library loads.
           window.fbq?.("track", "CompleteRegistration");
@@ -79,17 +102,17 @@ export default function AccountFlow({
       if (signup) await checkout(result.user);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      if (signup) track("signup_error", { method: google ? "google" : "email", reason: code === "auth/popup-closed-by-user" ? "popup_closed" : code === "auth/email-already-in-use" ? "existing_account" : "auth_error" });
-      setError(
-        code === "auth/email-already-in-use"
-          ? "This email already has an account. Sign in below to continue."
-          : code === "auth/weak-password"
-            ? "Choose a password with at least six characters."
-            : code === "auth/popup-closed-by-user"
-              ? "Google sign-in was closed. You can retry or use email."
-              : "We couldn’t complete sign-in. Check your details and try again.",
-      );
+      const failure = authFailures[code ?? ""] ?? {
+        reason: "auth_error",
+        message: "We couldn’t complete sign-in. Check your details and try again.",
+      };
+      if (signup) track("signup_error", {
+        method, plan, reason: failure.reason, elapsed_ms: Math.round(performance.now() - startedAt),
+      });
+      if (google) setGoogleError(failure.message);
+      else setError(failure.message);
     } finally {
+      setGooglePending(false);
       setBusy(false);
       setMessage("");
     }
@@ -156,8 +179,27 @@ export default function AccountFlow({
       onClick={() => authenticate(true)}
     >
       <Image src="/google-g.svg" alt="" width={20} height={20} />
-      {signup ? "Sign up with Google" : "Continue with Google"}
+      {googlePending ? "Opening Google…" : signup ? "Sign up with Google" : "Continue with Google"}
     </button>
+  );
+  const billingCycle = signup && (
+    <fieldset disabled={busy}>
+      <legend>Choose your billing cycle</legend>
+      <div className="flex gap-2 my-3">
+        {(Object.keys(plans) as Plan[]).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={plan === id ? "action small" : "secondary"}
+            aria-pressed={plan === id}
+            onClick={() => setPlan(id)}
+          >
+            <span>{plans[id].label}</span>{" "}
+            <span>{plans[id].price}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
   const signinLink =
     "/signin?next=" +
@@ -173,6 +215,9 @@ export default function AccountFlow({
         </h1>
         {signup && (
           <>
+            <p className={styles.lead}>{next.startsWith("/deals?estimate=")
+              ? "Keep the closing you just calculated and see it in your Deals."
+              : "See what you can pay yourself from your next closing, after your split, fees, and taxes."}</p>
             {bonus && (
               <aside className={styles.referralOffer} aria-label="Referral offer">
                 <Gift size={22} aria-hidden="true" />
@@ -182,26 +227,10 @@ export default function AccountFlow({
                 </div>
               </aside>
             )}
-            <fieldset>
-              <legend>Choose your billing cycle</legend>
-              <div className="flex gap-2 my-3">
-                {(Object.keys(plans) as Plan[]).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={plan === id ? "action small" : "secondary"}
-                    aria-pressed={plan === id}
-                    onClick={() => setPlan(id)}
-                  >
-                    <span>{plans[id].label}</span>{" "}
-                    <span>{plans[id].price}</span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+
             <p className={styles.price}>
               <strong>$0 today.</strong> Card required. After {trialDays} days,{" "}
-              {offer.price}/{offer.period}.
+              {offer.price}/{offer.period}. Cancel anytime.
               {plan === "yearly" &&
                 " Nearly 2 months free with annual billing."}
             </p>
@@ -211,16 +240,24 @@ export default function AccountFlow({
           <p role="status">Checking your account…</p>
         ) : !user ? (
           <>
-            {googleButton}
+            {auth.config.authDomain && ["handler.js", "iframe.js"].map(file => (
+              <link key={file} rel="prefetch" href={`https://${auth.config.authDomain}/__/auth/${file}`} />
+            ))}
+            <div className={styles.googleFrame}>{googleButton}</div>
+            {googlePending && <p className={styles.googleStatus} role="status">Waiting for Google. Choose your account in the sign-in window to continue.</p>}
+            {googleError && <p role="alert" className="error">{googleError}</p>}
             {signup && (
               <button
                 type="button"
-                className={styles.emailToggle}
+                className={emailOpen ? styles.emailToggle : styles.emailSignup}
                 aria-expanded={emailOpen}
                 aria-controls="email-auth-form"
-                onClick={() => setEmailOpen(!emailOpen)}
+                onClick={() => {
+                  setEmailOpen(!emailOpen);
+                  setGoogleError("");
+                }}
               >
-                Sign up with email
+                {emailOpen ? "Hide email form" : "Sign up with email →"}
               </button>
             )}
             <form
@@ -252,10 +289,11 @@ export default function AccountFlow({
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </label>
-              <button className="primary" disabled={busy}>
+              <button className={styles.primaryAction} disabled={busy}>
                 {busy ? "Please wait…" : signup ? trialAction : "Sign in"}
               </button>
             </form>
+            {billingCycle}
             {checkoutNote}
             {!signup && (
               <button
@@ -298,13 +336,14 @@ export default function AccountFlow({
         ) : signup && !active ? (
           <>
             <p>Signed in as {user.email}</p>
+            {billingCycle}
             <p className={styles.finalClose}>
               {next.startsWith("/deals?estimate=")
                 ? "Your saved closing is ready for review."
                 : "Your first closing, expenses, and mileage belong in one place."}
             </p>
             <button
-              className="primary"
+              className={styles.primaryAction}
               disabled={busy || !!accessError}
               onClick={() => checkout(user)}
             >
