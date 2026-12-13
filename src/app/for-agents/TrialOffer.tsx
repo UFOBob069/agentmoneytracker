@@ -8,9 +8,9 @@ import styles from "./landing.module.css";
 export default function TrialOffer({
   placement,
 }: {
-  placement: "hero" | "closing" | "split_example" | "testimonials";
+  placement: "hero" | "closing" | "testimonials";
 }) {
-  const compact = placement === "split_example" || placement === "testimonials";
+  const compact = placement === "testimonials";
   return (
     <div className={styles.offer}>
       <Link

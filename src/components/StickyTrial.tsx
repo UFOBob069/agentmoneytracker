@@ -13,8 +13,18 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
   const workspace = Boolean(user && (active || loading || error));
   const resumeBilling = !!user && !workspace && !!subscription?.status;
   const [index, setIndex] = useState(0);
+  const [usingCalculator, setUsingCalculator] = useState(false);
   const [pastTrigger, setPastTrigger] = useState(false);
   const link = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const calculator = document.querySelector("[data-closing-result]");
+    if (!calculator || !("IntersectionObserver" in window)) return;
+    // Keep the floating link from obscuring the action that saves the entered numbers.
+    const observer = new IntersectionObserver(([entry]) => setUsingCalculator(entry.isIntersecting));
+    observer.observe(calculator);
+    return () => observer.disconnect();
+  }, [page]);
 
   useEffect(() => {
     if (page !== "/") return;
@@ -54,7 +64,7 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
   }, [user]);
 
   const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Open dashboard" : "Start free";
-  if (page === "/" && !pastTrigger) return null;
+  if (usingCalculator || (page === "/" && !pastTrigger)) return null;
 
   return (
     <Link

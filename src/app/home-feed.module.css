@@ -18,6 +18,7 @@
 .cover strong { color: var(--green); font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.04em; }
 .cover dl { margin: 12px 0; font-size: .88rem; }
 .cover details p, .caption details p { font-size: .86rem; line-height: 1.45; }
+.calculator { width: min(100% - 40px, 950px); margin: 0 auto clamp(18px, 3vw, 36px); }
 .feed { width: min(100% - 40px, 950px); margin: 0 auto; display: grid; gap: clamp(18px, 3vw, 36px); }
 .post { display: grid; grid-template-columns: 1fr 1fr; }
 .post img { min-height: 0; aspect-ratio: 1.5; }
@@ -35,6 +36,7 @@
 .fit ul { padding-left: 1.2rem; margin-block: 12px; list-style: disc; }
 .fit summary, .cover summary, .caption summary { cursor: pointer; width: fit-content; padding: 5px 0; }
 @media (max-width: 680px) {
+  .calculator { width: calc(100% - 32px); }
   .feed { width: calc(100% - 32px); gap: 18px; }
   .post { grid-template-columns: minmax(0, 1fr); }
   .post img { aspect-ratio: 2; height: auto; }

@@ -2,7 +2,6 @@
   color: var(--ink);
 }
 .sectionInner,
-.film,
 .partnerNote,
 .close {
   width: min(1150px, 100%);
@@ -54,105 +53,8 @@
 .offer p strong {
   color: var(--ink);
 }
-.frame {
-  scroll-margin-top: 90px;
-  padding: clamp(15px, 2.8vw, 37px);
-
-  background-color: #184c39;
-  background-image: repeating-linear-gradient(
-    135deg,
-    transparent 0 19px,
-    #ffffff09 19px 20px
-  );
-}
-.receipt {
-  padding: clamp(18px, 2.4vw, 32px);
-  border-radius: 3px;
-  background: #fffdf5;
-  box-shadow: 0 9px 23px #08241750;
-}
-.receiptHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.receiptHead h2 {
-  font: 730 clamp(2.1rem, 3.2vw, 3rem)/1.03 var(--font-site);
-  margin: 0.12em 0;
-}
-.house {
-  width: clamp(72px, 8vw, 108px);
-  height: auto;
-  mix-blend-mode: multiply;
-}
-.caption {
-  font-size: 0.82rem;
-  color: var(--muted);
-  margin-top: 0.3rem;
-}
-.split {
-  border: 0;
-  margin: 1.15rem 0 0.95rem;
-  padding: 0;
-}
-.split legend {
-  font-size: 0.82rem;
-  font-weight: 700;
-  margin-bottom: 0.4rem;
-}
-.split legend span {
-  font-weight: 400;
-  color: var(--muted);
-}
-.split > div {
-  display: flex;
-  border-radius: 6px;
-  padding: 3px;
-  background: #e9ede4;
-}
-.split button {
-  flex: 1;
-  min-height: 36px;
-  font-size: 0.83rem;
-  font-weight: 650;
-  border-radius: 4px;
-}
-.split button[aria-pressed="true"] {
-  background: var(--green);
-  color: white;
-}
-.lines {
-  font-size: 0.92rem;
-  line-height: 1.55;
-}
-.lines > div,
-.net {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.6rem;
-}
-.lines > div {
-  margin-top: 0.25rem;
-}
-.lines dd,
-.net strong {
-  font-variant-numeric: tabular-nums;
-}
-.net {
-  margin-top: 0.85rem;
-  padding-top: 0.8rem;
-  border-top: 1px dashed #849285;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-.net strong {
-  color: var(--green);
-  font: 730 clamp(2rem, 3vw, 3rem)/1 var(--font-site);
-}
+.example { scroll-margin-top: 90px; }
 .sectionInner,
-.film,
 .close {
   padding-block: clamp(38px, 5.2vw, 72px);
 }
@@ -234,4 +136,3 @@
 
 .page > section:first-child .offer p,
 .page > section:first-child .offer strong { color: #fffdf6; }
-.frame .house { width: 74px; height: auto; aspect-ratio: auto; }

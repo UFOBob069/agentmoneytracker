@@ -1,5 +1,4 @@
 import FeatureShowcase from "../components/FeatureShowcase";
-import DashboardDemo from "../components/DashboardDemo";
 import ScrollSections from "../components/ScrollSections";
 import ClosingCalculator from "../components/ClosingCalculator";
 import Image from "next/image";
@@ -62,20 +61,12 @@ export default function Home() {
           </figcaption>
         </figure>
       </section>
-      <FeatureShowcase />
-      <section id="demo" className="wrapper showcase" data-reveal>
-        <DashboardDemo />
-      </section>
-      <section id="calculator" className="band">
-        <div className="wrapper calculator-layout">
-          <div data-reveal>
-            <p className="eyebrow">Free commission calculator</p>
-            <h2>Run your next closing.</h2>
-            <p>Enter your deal terms to see what you could take home.</p>
-          </div>
-          <ClosingCalculator />
+      <section id="calculator" className={styles.calculator} aria-label="Try a closing">
+        <div id="demo">
+          <ClosingCalculator placement="home" />
         </div>
       </section>
+      <FeatureShowcase />
       <section
         id="reviews"
         aria-labelledby="agent-quotes"
