@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useSubscription } from "../hooks/useSubscription";
+import FreeWorkspace from "./FreeWorkspace";
 import WorkspacePreview from "./WorkspacePreview";
 const SubscriptionContext = createContext<ReturnType<
   typeof useSubscription
@@ -42,6 +43,9 @@ export default function SubscriptionGuard({
         <p>{error}</p><button type="button" className="secondary" onClick={state.retry}>Check again</button>
       </main>
     );
+  if (user && !loading && !allowed && (path === "/dashboard" || path === "/deals") && (!state.subscription?.status || state.subscription.status === "canceled")) {
+    return <FreeWorkspace key={user.uid} user={user} />;
+  }
   if (user && !loading && !allowed)
     return <WorkspacePreview destination={path + location.search + location.hash} returning={!!state.subscription?.status} />;
   if (!allowed || !user)

@@ -2,7 +2,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { track } from "../lib/offer";
-const marketingPages = ["/", "/my-commission", "/for-agents", "/signup", "/commission-calculator", "/agent-expense-worksheet"];
+const marketingPages = ["/", "/my-commission", "/for-agents", "/signup", "/commission-calculator", "/agent-expense-worksheet", "/pricing"];
 
 export default function Funnel() {
   const path = usePathname();
@@ -17,8 +17,8 @@ export default function Funnel() {
     if (path === "/signup") return;
 
     function onClick(event: MouseEvent) {
-      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[data-trial-placement]");
-      if (link) track("trial_cta_click", { page_path: path, placement: link.dataset.trialPlacement });
+      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[data-trial-placement], a[data-free-placement]");
+      if (link) track(link.dataset.freePlacement ? "free_cta_click" : "trial_cta_click", { page_path: path, placement: link.dataset.freePlacement ?? link.dataset.trialPlacement });
     }
     document.addEventListener("click", onClick, true);
     const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(entries => {

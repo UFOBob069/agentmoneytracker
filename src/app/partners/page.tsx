@@ -7,7 +7,7 @@ import styles from "./partners.module.css";
 export const metadata = {
   title: "Closing Circle partner program | Agent Money Tracker",
   description:
-    "Give agents 60 days to try Agent Money Tracker. Earn 15% of each subscription payment for as long as they stay subscribed, with no limit on referrals.",
+    "Give agents 60 days to try Agent Money Tracker. Earn 30% of each subscription payment for as long as they stay subscribed, with no limit on referrals.",
   alternates: { canonical: "/partners" },
 };
 export default function Partners() {
@@ -18,7 +18,7 @@ export default function Partners() {
         eyebrow="Agent Money Tracker partner program"
         title="Closing Circle"
       >
-        <p>Give another agent 60 days free. Earn <strong>15% of every subscription payment</strong> for as long as they stay subscribed.</p>
+        <p>Give another agent 60 days free. Earn <strong>30% of every subscription payment</strong> for as long as they stay subscribed.</p>
         <a href="#join">Get my partner link <span aria-hidden="true">→</span></a>
         <small>Free to join, even without a subscription.</small>
       </StoryCover>
@@ -41,7 +41,7 @@ export default function Partners() {
         <article className={feed.post} data-reveal>
           <div className={styles.renewal}>
             <span>Your share per payment</span>
-            <strong>15%</strong>
+            <strong>30%</strong>
             <p>First payment <span aria-hidden="true">↗</span> Every renewal</p>
           </div>
           <div className={feed.caption}>
@@ -64,7 +64,7 @@ export default function Partners() {
           personal invitation may also give its recipient the longer trial.
         </p>
         <p>
-          We credit 15% of collected subscription payments after discounts,
+          We credit 30% of collected subscription payments after discounts,
           excluding taxes, refunds and disputed amounts. Trials earn nothing
           until payment. Commissions become available after 30 days. We review
           balances monthly and arrange payment with you at your verified email.

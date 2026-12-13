@@ -19,7 +19,7 @@ export default function Page() {
       <section>
         <h2>Trial, renewal and cancellation</h2>
         <p>
-          A card is required for the 30-day trial. After the trial, the plan you
+          Unlimited estimates and one saved closing are free without a card. A card is required for the optional 30-day trial of the full workspace (60 days for eligible referrals). After the trial, the plan you
           select renews at $4.97 per month or $49.99 per year until canceled.
           Open Settings → Billing to manage or cancel your subscription. Cancel
           before renewal to avoid the next charge.

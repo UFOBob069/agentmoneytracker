@@ -2,7 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { plans, track } from "../../lib/offer";
+import { track } from "../../lib/offer";
 import styles from "./landing.module.css";
 
 export default function TrialOffer({
@@ -15,17 +15,15 @@ export default function TrialOffer({
     <div className={styles.offer}>
       <Link
         className={styles.cta}
-        href="/signup"
+        href="/signup?free=1"
         onClick={() =>
-          track("trial_cta_click", { page_path: "/for-agents", placement })
+          track("free_cta_click", { page_path: "/for-agents", placement })
         }
       >
-        Start my free trial <ArrowRight size={19} aria-hidden="true" />
+        Track my first closing free <ArrowRight size={19} aria-hidden="true" />
       </Link>
       {!compact && <p>
-        <strong>$0 today for 30 days.</strong> Card required. Then{" "}
-        {plans.monthly.price}/month or {plans.yearly.price}/year. Cancel
-        anytime.
+        <strong>No card required.</strong> Run as many estimates as you like.
       </p>}
     </div>
   );

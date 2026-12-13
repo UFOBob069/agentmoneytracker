@@ -42,7 +42,7 @@ export default function WorkspacePreview({ destination, returning }: { destinati
         <p className="eyebrow">{preview.name} preview</p>
         <h1>{preview.title}</h1>
         <p>{preview.benefit}</p>
-        <Link className="action" href={returning ? "/settings#billing" : "/signup?next=" + encodeURIComponent(next)}>
+        <Link className="action" href={returning ? "/settings#billing" : "/signup?plan=monthly&next=" + encodeURIComponent(next)}>
           {returning ? "Manage my subscription" : "Start my free trial"}
         </Link>
         {!returning && <small>You’re signed in. Choose your plan at checkout.</small>}

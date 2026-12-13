@@ -53,18 +53,18 @@ export default function StickyTrial({ page }: { page: "/" | "/for-agents" }) {
     };
   }, [user]);
 
-  const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Finish signup" : "Sign up for my free trial";
+  const label = workspace ? "Open dashboard" : resumeBilling ? "Manage billing" : user ? "Open dashboard" : "Start free";
   if (page === "/" && !pastTrigger) return null;
 
   return (
     <Link
       ref={link}
-      href={workspace ? "/dashboard" : resumeBilling ? "/settings#billing" : "/signup"}
+      href={workspace ? "/dashboard" : resumeBilling ? "/settings#billing" : user ? "/dashboard" : "/signup?free=1"}
       className="floating-trial"
       data-signup={!workspace && !resumeBilling ? true : undefined}
       onClick={() => {
-        if (!workspace && !resumeBilling)
-          track("trial_cta_click", {
+        if (!user)
+          track("free_cta_click", {
             page_path: page,
             placement: "sticky",
             cta_text: label,

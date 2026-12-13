@@ -31,9 +31,11 @@ const authFailures: Record<string, { reason: string; message: string }> = {
 export default function AccountFlow({
   signup = false,
   partnerOffer = false,
+  cardFree = false,
 }: {
   signup?: boolean;
   partnerOffer?: boolean;
+  cardFree?: boolean;
 }) {
   const { user, active, loading, error: accessError } = useSubscription();
   const router = useRouter();
@@ -66,9 +68,9 @@ export default function AccountFlow({
     }
   }, []);
   useEffect(() => {
-    if (ready && user && !loading && !accessError && (!signup || active))
+    if (ready && user && !loading && !accessError && (!signup || active || cardFree))
       router.replace(next);
-  }, [ready, user, loading, signup, active, next, router, accessError]);
+  }, [ready, user, loading, signup, active, cardFree, next, router, accessError]);
   async function authenticate(google: boolean) {
     if (busy) return;
     setBusy(true);
@@ -78,7 +80,8 @@ export default function AccountFlow({
     setMessage("");
     const method = google ? "google" : "email";
     const startedAt = performance.now();
-    if (signup) track("signup_attempt", { method, plan });
+    const signupPlan = cardFree ? "free" : plan;
+    if (signup) track("signup_attempt", { method, plan: signupPlan });
     try {
       const result = google
         ? await signInWithPopup(auth, new GoogleAuthProvider())
@@ -88,10 +91,10 @@ export default function AccountFlow({
       setGooglePending(false);
       const newAccount = getAdditionalUserInfo(result)?.isNewUser === true;
       if (signup) track("signup_auth_success", {
-        method, plan, new_account: newAccount, elapsed_ms: Math.round(performance.now() - startedAt),
+        method, plan: signupPlan, new_account: newAccount, elapsed_ms: Math.round(performance.now() - startedAt),
       });
       if (newAccount) {
-        track("sign_up", { method });
+        track("sign_up", { method, plan: signupPlan });
         try {
           // The production pixel queues events while its library loads.
           window.fbq?.("track", "CompleteRegistration");
@@ -99,7 +102,7 @@ export default function AccountFlow({
           // A blocked pixel must never interrupt signup or checkout.
         }
       }
-      if (signup) await checkout(result.user);
+      if (signup && !cardFree) await checkout(result.user);
     } catch (err) {
       const code = (err as { code?: string }).code;
       const failure = authFailures[code ?? ""] ?? {
@@ -107,7 +110,7 @@ export default function AccountFlow({
         message: "We couldn’t complete sign-in. Check your details and try again.",
       };
       if (signup) track("signup_error", {
-        method, plan, reason: failure.reason, elapsed_ms: Math.round(performance.now() - startedAt),
+        method, plan: signupPlan, reason: failure.reason, elapsed_ms: Math.round(performance.now() - startedAt),
       });
       if (google) setGoogleError(failure.message);
       else setError(failure.message);
@@ -163,7 +166,7 @@ export default function AccountFlow({
   }
   const offer = plans[plan];
   const trialAction = `Start my ${trialDays}-day free trial →`;
-  const checkoutNote = signup && (
+  const checkoutNote = signup && !cardFree && (
     <p className={styles.checkoutNote}>
       {next.startsWith("/deals?estimate=") && (
         <>Your saved estimate will open in Deals. </>
@@ -182,7 +185,7 @@ export default function AccountFlow({
       {googlePending ? "Opening Google…" : signup ? "Sign up with Google" : "Continue with Google"}
     </button>
   );
-  const billingCycle = signup && (
+  const billingCycle = signup && !cardFree && (
     <fieldset disabled={busy}>
       <legend>Choose your billing cycle</legend>
       <div className="flex gap-2 my-3">
@@ -201,7 +204,7 @@ export default function AccountFlow({
       </div>
     </fieldset>
   );
-  const signinLink =
+  const signinLink = cardFree ? "/signin?next=" + encodeURIComponent(next) :
     "/signin?next=" +
     encodeURIComponent(
       "/signup?plan=" + plan + "&next=" + encodeURIComponent(next),
@@ -211,9 +214,18 @@ export default function AccountFlow({
       <div className={signup ? "auth-panel " + styles.formPanel : undefined}>
         {!signup && <p className="eyebrow">Agent Money Tracker</p>}
         <h1>
-          {signup ? `Start your ${trialDays}-day trial` : "Welcome back."}
+          {cardFree ? "Save your first closing free" : signup ? `Start your ${trialDays}-day trial` : "Welcome back."}
         </h1>
-        {signup && (
+        {cardFree && (
+          <p className={styles.lead}>
+            {next.startsWith("/deals?estimate=") ? "Your numbers will open in your dashboard." : "See what’s yours after your split, fees and tax set-aside."}
+            {" "}<strong>No card required.</strong>
+          </p>
+        )}
+        {cardFree && bonus && (
+          <p className={styles.referralOffer}>Your referral includes a 60-day trial instead of 30 if you upgrade on this browser while eligible.</p>
+        )}
+        {signup && !cardFree && (
           <>
             <p className={styles.lead}>{next.startsWith("/deals?estimate=")
               ? "Keep the closing you just calculated and see it in your Deals."
@@ -290,7 +302,7 @@ export default function AccountFlow({
                 />
               </label>
               <button className={styles.primaryAction} disabled={busy}>
-                {busy ? "Please wait…" : signup ? trialAction : "Sign in"}
+                {busy ? "Please wait…" : cardFree ? "Create my free account →" : signup ? trialAction : "Sign in"}
               </button>
             </form>
             {billingCycle}
@@ -326,14 +338,14 @@ export default function AccountFlow({
                 href={
                   signup
                     ? signinLink
-                    : "/signup?next=" + encodeURIComponent(next)
+                    : "/signup?free=1&next=" + encodeURIComponent(next)
                 }
               >
-                {signup ? "Sign in" : "Start my free trial"} →
+                {signup ? "Sign in" : "Create a free account"} →
               </Link>
             </p>
           </>
-        ) : signup && !active ? (
+        ) : signup && !active && !cardFree ? (
           <>
             <p>Signed in as {user.email}</p>
             {billingCycle}
@@ -354,6 +366,9 @@ export default function AccountFlow({
         ) : (
           <p>Opening your workspace…</p>
         )}
+        {signup && !cardFree && !active && (
+          <p><Link className="text-action" href={"/signup?free=1&next=" + encodeURIComponent(next.startsWith("/deals?estimate=") ? next : "/dashboard")}>Track one closing free without a card →</Link></p>
+        )}
         {message && <p role="status">{message}</p>}
         {(error || accessError) && (
           <p role="alert" className="error">
@@ -368,6 +383,14 @@ export default function AccountFlow({
       </div>
       {signup && (
         <aside className={styles.included} aria-labelledby="trial-includes">
+          {cardFree ? <>
+            <h2 id="trial-includes">Your free workspace</h2>
+            <ul>
+              <li><Check aria-hidden="true" />Run unlimited commission estimates</li>
+              <li><Check aria-hidden="true" />Save and update one closing</li>
+              <li><Check aria-hidden="true" />See your take-home and tax set-aside together</li>
+            </ul>
+          </> : <>
           <h2 id="trial-includes">Inside your trial</h2>
           <ul>
             <li>
@@ -382,6 +405,7 @@ export default function AccountFlow({
               <Check aria-hidden="true" />A cash plan between commission checks
             </li>
           </ul>
+          </>}
         </aside>
       )}
     </main>
