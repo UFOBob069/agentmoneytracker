@@ -23,7 +23,7 @@ export default function Worksheet() {
         software subscriptions, and continuing education. Keep mileage
         deductions in a separate log so they don’t inflate cash spending.
       </p>
-      <Link className="text-action" href="/signup">
+      <Link className="text-action" href="/signup?plan=monthly">
         Track expenses in Agent Money Tracker →
       </Link>
     </main>

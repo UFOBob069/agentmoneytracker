@@ -99,6 +99,7 @@ function fixture() {
     collection: (name) => ({
       doc: (id) => doc(name + "/" + id),
       where: (field, op, value) => ({
+        limit: () => ({ get: async () => ({ empty: ![...docs].some(([key,row]) => key.startsWith(name + "/") && row[field] === value) }) }),
         get: async () => ({
           docs: [...docs.entries()]
             .filter(
@@ -252,7 +253,10 @@ test("Closing Circle reserves links before claim and retains first lifetime attr
     "../../components/AccountFlow": { default: () => null },
     "next/headers": { cookies: async () => signupRequest.cookies },
   }).default;
-  assert.equal((await signupPage()).props.partnerOffer, true);
+  const signup = async params => (await signupPage({ searchParams: Promise.resolve(params) })).props;
+  assert.equal((await signup({})).partnerOffer, true);
+  assert.equal((await signup({})).cardFree, false);
+  assert.equal((await signup({free: "1"})).cardFree, true);
   const req = {
     cookies: signupRequest.cookies,
     headers: new Headers(),
@@ -266,7 +270,10 @@ test("Closing Circle reserves links before claim and retains first lifetime attr
     code,
   );
   signupRequest.cookies.delete("amt_circle");
-  assert.equal((await signupPage()).props.partnerOffer, false);
+  assert.equal((await signup({})).partnerOffer, false);
+  assert.equal((await signup({})).cardFree, true);
+  assert.equal((await signup({plan: "yearly"})).cardFree, false);
+  assert.equal((await signup({plan: "monthly"})).cardFree, false);
 });
 test("Closing Circle reconciles taxed renewals, refunds, disputes and payouts", async () => {
   const { deps, stripe } = fixture();
@@ -299,6 +306,8 @@ test("Closing Circle reconciles taxed renewals, refunds, disputes and payouts", 
     livemode: true,
     status_transitions: { paid_at: 1000 },
   };
+  // An invoice originally credited under the previous 15% terms.
+  await circle.invoices.doc(inv.id).set({ code, cents: 750, paidAt: 1000 });
   await recordPartnerInvoice(inv, code);
   await recordPartnerInvoice(inv, code);
   assert.deepEqual(await partnerStatement(code), {
@@ -317,7 +326,7 @@ test("Closing Circle reconciles taxed renewals, refunds, disputes and payouts", 
   await recordPartnerInvoice({ ...inv, id: "sandbox", livemode: false }, code);
   assert.deepEqual(await partnerStatement(code), {
     available: 750,
-    pending: 750,
+    pending: 1500,
     paid: 0,
   });
   await circle.payments.doc("receipt").set({ code, cents: 750 });
@@ -325,7 +334,7 @@ test("Closing Circle reconciles taxed renewals, refunds, disputes and payouts", 
   await recordPartnerInvoice(inv, code);
   assert.deepEqual(await partnerStatement(code), {
     available: -375,
-    pending: 750,
+    pending: 1500,
     paid: 750,
   });
   card.disputed = true;
@@ -439,6 +448,7 @@ test("signed-out deep links retain their destination and billing stays available
   global.location = { search: "?ref=account", hash: "#billing" };
   try {
     const { default: Guard } = load("src/components/SubscriptionGuard.tsx", {
+      "./FreeWorkspace": { default: () => null },
       "./WorkspacePreview": { default: () => null },
       react: { ...require("react"), useEffect: (callback) => callback() },
       "next/navigation": {
@@ -466,7 +476,12 @@ test("signed-out deep links retain their destination and billing stays available
       "settings",
     );
     assert.equal(redirect, null);
-    for (path of ["/dashboard", "/deals", "/expenses", "/mileage"]) {
+    for (path of ["/dashboard", "/deals"]) {
+      const free = Guard({ children: "paid workspace" });
+      assert.equal(free.props.user, session.user);
+      assert.equal(free.props.children, undefined);
+    }
+    for (path of ["/expenses", "/mileage"]) {
       const preview = Guard({ children: "paid workspace" });
       assert.equal(preview.props.destination, path + "?ref=account#billing");
       assert.equal(preview.props.returning, false);
@@ -698,7 +713,7 @@ test("a signed-out calculator submission opens signup and imports the same pendi
   const estimates = load("src/lib/closingEstimate.ts", {
     "./commission": { percentageClosing },
   });
-  const { POST, PUT } = load("src/app/api/closing-estimate/route.ts", {
+  const { POST, PUT, GET, PATCH } = load("src/app/api/closing-estimate/route.ts", {
     "../../../lib/closingEstimate": estimates,
     "../../../lib/billingIdentity": deps["../../../../lib/billingIdentity"],
     "../../../lib/firebaseAdmin": deps["../../../../lib/firebaseAdmin"],
@@ -735,7 +750,30 @@ test("a signed-out calculator submission opens signup and imports the same pendi
         ? { cookie: cookie.name + "=" + encodeURIComponent(cookie.value) }
         : {},
     });
-  assert.equal((await PUT(request(true))).status, 403);
+  assert.equal(signup.searchParams.get("free"), "1");
+  const saved = await PUT(request(true));
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get("X-Closing-Created"), "1");
+  assert.equal((await PUT(request(false))).headers.has("X-Closing-Created"), false);
+  const freeRow = await (await GET(request(false))).json();
+  assert.deepEqual(freeRow.estimate, input);
+  const nextId = crypto.randomUUID();
+  const second = new NextRequest(endpoint, {
+    method: "PUT",
+    body: JSON.stringify({ id: nextId, day: "2026-12-01" }),
+    headers: { cookie: "amt-estimate-" + nextId + "=" + encodeURIComponent(cookie.value) },
+  });
+  assert.equal((await PUT(second)).status, 409);
+  const patch = row => PATCH(new NextRequest(endpoint, { method: "PATCH", body: JSON.stringify(row) }));
+  assert.equal((await patch({ ...freeRow, id: nextId })).status, 409);
+  const closed = { ...freeRow, address: "Oak Street", closed: true };
+  assert.equal((await patch(closed)).status, 200);
+  assert.equal((await patch(closed)).status, 200);
+  assert.equal((await (await GET(request(false))).json()).closed, true);
+  assert.equal(docs.get("deals/" + id).netIncome, estimates.estimateClosing(input).takeHome);
+  assert.deepEqual(docs.get("userProfiles/user1").pipeline, {});
+  assert.equal((await PUT(request(true))).status, 409);
+  docs.clear();
   docs.set("userSubscriptions/user1", { status: "trialing" });
   assert.equal((await PUT(request(true))).status, 200);
   const repeated = await PUT(request(false));

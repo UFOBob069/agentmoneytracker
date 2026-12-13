@@ -1,0 +1,28 @@
+.page { width: min(100% - 32px, 990px); margin: clamp(36px, 6vw, 74px) auto; }
+.page header { text-align: center; margin-bottom: 34px; text-wrap: balance; }
+.page h1, .teams h2 { font: 780 clamp(2.5rem, 5vw, 4.5rem)/1.04 var(--font-site); letter-spacing: -.055em; margin: 12px 0; }
+.page header a { display: inline-block; margin-top: 14px; }
+.plans, .teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.plans article, .teams { padding: clamp(20px, 3.4vw, 38px); border-radius: 18px; }
+.plans article { background: white; border: 1px solid #bbcdbf; }
+.plans article:first-child { background: #edf4de; }
+.plans h2 { font-size: 1.3rem; letter-spacing: -.03em; font-weight: 720; }
+.plans strong { font-size: 3rem; letter-spacing: -.055em; }
+.plans ul { margin: 12px 0 24px; }
+.plans li { display: flex; gap: 9px; border-top: 1px solid #c4d3c6; padding-block: 11px; font-size: .94rem; }
+.plans svg { width: 18px; flex: none; color: var(--green); }
+.button { display: block; text-align: center; padding: 13px 8px; border-radius: 8px; font-weight: 750; background: var(--signup-color); color: #281c10; border: 2px solid #382416; box-shadow: 0 3px 0 #382416; }
+.button:hover { background: var(--signup-hover); }
+.page small { display: block; font-size: .83rem; margin-top: 14px; overflow-wrap: anywhere; }
+.plans small + a { display: inline-block; margin-top: 12px; font-size: .9rem; }
+.teams { scroll-margin-top: 90px; margin-top: 22px; background: #143f30; color: white; align-items: center; gap: clamp(24px, 6vw, 68px); }
+.teams h2 { font-size: clamp(2rem, 4vw, 3.3rem); text-wrap: balance; margin-bottom: 18px; }
+.teams p:first-child { color: #ffcc8d; text-transform: uppercase; font-weight: 700; letter-spacing: .09em; font-size: .78rem; }
+.teams fieldset { margin-bottom: 18px; min-width: 0; }
+.teams legend { font-weight: 650; }
+.teams button { display: flex; justify-content: space-between; width: 100%; padding: 12px; border-radius: 8px; margin-top: 10px; border: 1px solid #8eae9e; }
+.teams button[aria-pressed=true] { color: var(--green); background: #edf4de; }
+@media (max-width: 740px) {
+  .plans, .teams { grid-template-columns: minmax(0, 1fr); }
+  .page { max-width: 480px; }
+}

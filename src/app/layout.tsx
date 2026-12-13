@@ -34,6 +34,7 @@ export default function RootLayout({
         </SubscriptionProvider>
         <footer className="wrapper foot">
           <span>Agent Money Tracker</span>
+          <Link href="/pricing">Pricing & teams</Link>
           <Link href="/partners">Closing Circle partners</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

@@ -17,7 +17,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
   const home = path === "/";
   const finishSignup = user && !loading && !error && !active && !subscription?.status;
   const identity = user?.displayName?.trim() || user?.email || "Account";
-  const trialButton = <Link data-trial-placement="header" className="action small header-trial" href="/signup">Start my free trial</Link>;
+  const trialButton = <Link data-free-placement="header" className="action small header-trial" href="/signup?free=1">Start free</Link>;
   if (path === "/my-commission") {
     return <>
       <header className="brand-header">
@@ -51,14 +51,14 @@ export default function Header({ children }: { children: React.ReactNode }) {
         ["Expenses", "/expenses"],
         ["Mileage", "/mileage"],
         ["Settings", "/settings"],
-        ["Refer & earn 15%", "/partners"],
+        ["Refer & earn 30%", "/partners"],
       ]
     : home
       ? [["For real estate agents", "/for-agents"]]
       : [
           ["Calculator", "/commission-calculator"],
           ["For real estate agents", "/for-agents"],
-          ["Pricing", "/#pricing"],
+          ["Pricing", "/pricing"],
         ];
   return (
     <>
@@ -97,8 +97,8 @@ export default function Header({ children }: { children: React.ReactNode }) {
               <>
                 <Link href="/signin">Sign in</Link>
                 {!home && (
-                  <Link data-trial-placement="header" className="action small" href="/signup">
-                    Start my free trial
+                  <Link data-free-placement="header" className="action small" href="/signup?free=1">
+                    Start free
                   </Link>
                 )}
               </>
@@ -147,13 +147,13 @@ export default function Header({ children }: { children: React.ReactNode }) {
         {home && <HomeNavigation />}
       </header>
       {home && finishSignup && !signingOut && (
-        <aside className="home-resume" aria-label="Finish signing up">
+        <aside className="home-resume" aria-label="Free account">
           <div className="wrapper">
             <div>
               <strong>You’re signed in{user?.displayName?.trim() ? ", " + user.displayName.trim().split(/\s+/)[0] : ""}.</strong>
-              <p>Your account is ready. Start your trial to open your dashboard.</p>
+              <p>Track your first closing free. No card required.</p>
             </div>
-            <Link href="/signup" className="action small">Finish signup</Link>
+            <Link href="/dashboard" className="action small">Open dashboard</Link>
           </div>
         </aside>
       )}

@@ -37,10 +37,10 @@ export default function Home() {
             See what stays with you after your brokerage split, fees, and what you set aside for taxes.
           </p>
           <div className={styles.heroActions}>
-            <Link data-trial-placement="hero" href="/signup" className={styles.signup}>Sign up for my free trial <span aria-hidden="true">→</span></Link>
+            <Link data-free-placement="hero" href="/signup?free=1" className={styles.signup}>Track my first closing free <span aria-hidden="true">→</span></Link>
             <Link href="#calculator">Try the calculator</Link>
           </div>
-          <p className={styles.trialTerms}>30 days free · Card required · Then $4.97/month on the monthly plan.</p>
+          <p className={styles.trialTerms}>One closing free · Unlimited estimates · No card required.</p>
         </div>
         <figure className={styles.cover}>
           <Image src="/stories/sold-sign.webp" width={960} height={676} priority sizes="(max-width: 760px) 94vw, 480px" alt="Red SOLD sign in front of a home" />
@@ -111,12 +111,13 @@ export default function Home() {
         <div className="wrapper">
           <div className="pricing-intro" data-reveal>
             <p className="eyebrow">Pricing</p>
-            <h2 data-funnel-section="pricing" id="plan-heading">Choose your billing cycle.</h2>
+            <h2 data-funnel-section="pricing" id="plan-heading">Ready for more than one closing?</h2>
             <p>
-              Both plans include deals, expenses, receipts, mileage, planning,
+              Both paid plans include unlimited deals, expenses, receipts, mileage, planning,
               and CSV exports.
             </p>
           </div>
+          <p className="text-center mb-6"><Link className="text-action" href="/pricing">Compare free, individual and team pricing →</Link></p>
           <div className="billing-options">
             {(["yearly", "monthly"] as const).map((id) => {
               const plan = plans[id];
@@ -192,7 +193,7 @@ export default function Home() {
         <details>
           <summary>When will I be charged?</summary>
           <p>
-            Stripe asks for a card at checkout. You pay $0 today. After 30 days,
+            Your first closing is free. If you upgrade, Stripe asks for a card at checkout. You pay $0 today. After 30 days,
             your selected plan renews at $4.97 monthly or $49.99 annually. Open
             Settings → Billing to cancel before renewal.
           </p>

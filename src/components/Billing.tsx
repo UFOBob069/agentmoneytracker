@@ -30,7 +30,7 @@ export default function Billing() {
       ) : (
         <>
           <p>
-            {s?.status ?? "No active subscription"}
+            {s?.status ?? "Free · One closing included"}
             {plan
               ? " · " + plan.label + " plan · " + plan.price + "/" + plan.period
               : ""}
@@ -41,7 +41,7 @@ export default function Billing() {
               {date.toLocaleDateString()}
             </p>
           )}
-          {s?.stripeCustomerId ? (
+          {s?.stripeCustomerId && s.status ? (
             <button
               type="button"
               className="action"
@@ -75,7 +75,7 @@ export default function Billing() {
               Contact support to manage this plan
             </a>
           ) : (
-            <Link className="action" href="/signup">
+            <Link className="action" href="/signup?plan=monthly">
               View plans
             </Link>
           )}

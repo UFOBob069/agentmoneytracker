@@ -94,7 +94,7 @@ export default function Agents() {
 
       <section className={styles.close} aria-labelledby="offer-heading">
         <div>
-          <p className={styles.kicker}>Your first 30 days</p>
+          <p className={styles.kicker}>Your free workspace</p>
           <h2 data-funnel-section="offer" id="offer-heading">
             Bring one closing.
             <br />
@@ -107,8 +107,8 @@ export default function Agents() {
           </p>
           <ul>
             {[
-              "Full access on either plan",
-              "Cancel in Settings before renewal",
+              "Save one closing for free",
+              "Upgrade for expenses, mileage and unlimited deals",
             ].map((item) => (
               <li key={item}>
                 <Check size={17} aria-hidden="true" />
@@ -122,7 +122,7 @@ export default function Agents() {
       <aside className={styles.partnerNote} aria-label="Closing Circle referral program">
         <p>
           Know an agent who could use this?{" "}
-          <Link href="/partners">Earn 15% with Closing Circle</Link>{" "}
+          <Link href="/partners">Earn 30% with Closing Circle</Link>{" "}
           on every subscription payment they make.
         </p>
       </aside>

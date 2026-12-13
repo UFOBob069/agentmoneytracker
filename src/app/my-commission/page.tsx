@@ -13,8 +13,8 @@ export default function CommissionLanding() {
     <main className={styles.page}>
       <div className={styles.intro}>
         <p className={styles.kicker}>For real estate agents</p>
-        <h1 data-funnel-section="commission_hook">You close deals. <span>Where does your money go?</span></h1>
-        <p className={styles.lead}>Follow a $10,000 commission through your brokerage split, fees, and tax set-aside. Then try your own closing.</p>
+        <h1 data-funnel-section="commission_hook">What’s your <span>take-home?</span></h1>
+        <p className={styles.lead}>See what’s left of your commission after your split, fees and tax set-aside.</p>
       </div>
       <Paycheck />
       <figure className={styles.quote}>

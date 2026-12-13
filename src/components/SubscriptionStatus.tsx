@@ -67,7 +67,7 @@ export default function SubscriptionStatus() {
               You need an active subscription to access all features. Start your 30-day free trial today.
             </p>
             <a
-              href="/signup"
+              href="/signup?plan=monthly"
               className="bg-forest text-white px-6 py-3 rounded-lg font-semibold transition-all duration-300 inline-block"
             >
               Start my free trial

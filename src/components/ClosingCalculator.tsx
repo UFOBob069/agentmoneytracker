@@ -2,9 +2,11 @@
 import NumberField from "./NumberField";
 import { estimateClosing, calculatorDefaults } from "../lib/closingEstimate";
 import Link from "next/link";
+import { useSubscription } from "../hooks/useSubscription";
 import { useRef, useState } from "react";
 import { track } from "../lib/offer";
 export default function ClosingCalculator() {
+  const { active } = useSubscription();
   const edited = useRef(false);
   const [values, set] = useState(calculatorDefaults);
   const {
@@ -69,11 +71,10 @@ export default function ClosingCalculator() {
       <p className="result" aria-live="polite">
         Estimated take-home <strong>{money(takeHome)}</strong>
       </p>
-      <button className="action">Save this estimate to my deals →</button>
-      <p className="fine">
-        Saving requires an account and an active trial or subscription. Review
-        the deal before recording it. <Link href="/#pricing">View pricing</Link>
-      </p>
+      <button className="action">{active ? "Save to my deals" : "Save my closing for free"} →</button>
+      {!active && <p className="fine">
+        One saved closing is free. No card required. <Link href="/pricing">View pricing</Link>
+      </p>}
     </form>
   );
 }

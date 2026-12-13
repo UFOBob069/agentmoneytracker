@@ -39,6 +39,8 @@ export default function PartnerDesk() {
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [existing, setExisting] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [intro, setIntro] = useState("");
   const [invite, setInvite] = useState(""),
     [invited, setInvited] = useState("");
   const [busy, setBusy] = useState(false),
@@ -51,6 +53,9 @@ export default function PartnerDesk() {
       setUser(current);
       setAccount({});
       setInvited("");
+      setInvite("");
+      setFirstName("");
+      setIntro("");
       setLoading(true);
       try {
         if (current?.emailVerified) {
@@ -76,6 +81,15 @@ export default function PartnerDesk() {
       stop();
     };
   }, []);
+  const invitation = [
+    firstName.trim() ? "Hi " + firstName.trim() + "," : "Hi there,",
+    intro.trim(),
+    "I built Agent Money Tracker to help real estate agents see what’s left from a closing after their split, fees and tax set-aside. You can try it with a recent deal.",
+    "Here’s your personal link: " + invited,
+    "You can share it even if you don’t subscribe. Eligible new subscribers get a 60-day trial with a card, and you earn 30% of eligible payments for as long as they subscribe. Please mention that you may earn a commission when you share.",
+    "Claim your link with this email at https://www.agentmoneytracker.com/partners#join. I’d love to hear what you’d change.",
+    "David",
+  ].filter(Boolean).join("\n\n");
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -286,10 +300,19 @@ export default function PartnerDesk() {
             }}
           >
             <label>
+              First name
+              <input value={firstName} maxLength={60} onChange={e => setFirstName(e.target.value)} />
+            </label>
+            <label>
+              Personal opening line
+              <input value={intro} maxLength={350} placeholder="What made you think of this agent?" onChange={e => setIntro(e.target.value)} />
+            </label>
+            <label>
               Agent email
               <input
                 required
                 type="email"
+                disabled={busy}
                 value={invite}
                 onChange={(e) => {
                   setInvite(e.target.value);
@@ -307,20 +330,13 @@ export default function PartnerDesk() {
                 Ready to share
                 <input readOnly value={invited} />
               </label>
-              <button
-                className="secondary"
-                onClick={() =>
-                  run(() =>
-                    copy(
-                      "I reserved a 60-day Agent Money Tracker trial for you: " +
-                        invited +
-                        ". If you know another agent who could use it, share that same link. You earn 15% whenever they pay or renew. Claim your link with this email at https://www.agentmoneytracker.com/partners#join.",
-                    ),
-                  )
-                }
-              >
-                Copy outreach note
-              </button>
+              <p className="whitespace-pre-wrap break-words">{invitation}</p>
+              <button className="secondary" onClick={() => run(() => copy(invitation))}>
+                Copy personal invitation
+              </button>{" "}
+              <a href={"mailto:" + encodeURIComponent(invite).replace("%40", "@") + "?subject=" + encodeURIComponent("Your Agent Money Tracker partner link") + "&body=" + encodeURIComponent(invitation)}>
+                Open email draft
+              </a>
             </>
           )}
         </details>

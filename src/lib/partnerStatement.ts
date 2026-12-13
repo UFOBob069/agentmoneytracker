@@ -55,7 +55,9 @@ export async function recordPartnerInvoice(
     invoice.total_taxes?.reduce((sum, item) => sum + item.amount, 0) || 0;
   const ref = invoices.doc(id);
   await adminDb.runTransaction(async (tx) => {
-    await tx.get(ref);
+    const previous = await tx.get(ref);
+    // Earlier invoices have no stored rate. Keep their original rate on refunds and disputes.
+    const ratePercent = previous.exists ? previous.get("ratePercent") ?? 15 : 30;
     if (!stripe) throw Error("Billing unavailable.");
     const net = Math.min(
       invoice.amount_paid,
@@ -66,7 +68,8 @@ export async function recordPartnerInvoice(
     );
     tx.set(ref, {
       code,
-      cents: Math.round(eligible * 0.15),
+      ratePercent,
+      cents: Math.round(eligible * ratePercent / 100),
       paidAt: invoice.status_transitions.paid_at || invoice.created,
     });
   });
