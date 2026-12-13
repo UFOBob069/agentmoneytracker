@@ -1,19 +1,18 @@
 import ScrollSections from "../../components/ScrollSections";
 import Link from "next/link";
 import { Check } from "lucide-react";
-import DashboardDemo from "../../components/DashboardDemo";
+import ClosingCalculator from "../../components/ClosingCalculator";
 import { customerDealCount, testimonials } from "../../lib/testimonials";
 import Image from "next/image";
 import StoryCover from "../../components/StoryCover";
 import feed from "../home-feed.module.css";
 import TrialOffer from "./TrialOffer";
-import ClosingExample from "./ClosingExample";
 import styles from "./landing.module.css";
 
 export const metadata = {
   title: "Know your take-home commission | Agent Money Tracker",
   description:
-    "See how much of your next closing you can spend after your brokerage split, fees and what you set aside for taxes. Track real estate income, expenses and mileage with a 30-day free trial.",
+    "See how much of your next closing you can spend after your brokerage split, fees and what you set aside for taxes. Save your first closing free without a card.",
   alternates: { canonical: "/for-agents" },
 };
 
@@ -25,20 +24,14 @@ export default function Agents() {
         eyebrow="For 1099 real estate agents"
         title="Sold. Now what can you pay yourself?"
       >
-        <p>Follow one $600,000 closing from the brokerage split to the money you can move into your own account.</p>
+        <p>See where your commission goes after your broker’s share, fees and what you set aside for taxes.</p>
         <TrialOffer placement="hero" />
       </StoryCover>
 
       <section className={feed.feed} aria-label="From the closing table to your next check">
-        <article className={feed.post} data-reveal>
-          <ClosingExample />
-          <div className={feed.caption}>
-            <p>Commission splits</p>
-            <h2 data-funnel-section="features">What changes when you hit your cap?</h2>
-            <p>Tap your split on the closing statement. Watch what happens to your take-home when the brokerage stops taking its share.</p>
-            <TrialOffer placement="split_example" />
-          </div>
-        </article>
+        <div id="closing-example" className={styles.example}>
+          <ClosingCalculator placement="agents" />
+        </div>
         <article className={feed.post} data-reveal>
           <div className={feed.receiptFrame}>
             <figure className={feed.receipt}>
@@ -65,10 +58,6 @@ export default function Agents() {
           </div>
         </article>
       </section>
-
-      <div className={styles.film}>
-        <DashboardDemo calculatorHref="#closing-example" />
-      </div>
 
       <section className={styles.proof} aria-labelledby="proof-heading">
         <div className={styles.sectionInner}>
