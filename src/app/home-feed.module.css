@@ -4,8 +4,6 @@
   .stickyTrigger { bottom: auto; height: 1px; }
 }
 .heroActions { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 20px 0 10px; }
-.signup { background: var(--signup-color); color: #281c10; border: 2px solid #382416; border-radius: 9px; box-shadow: 0 3px 0 #382416; padding: 13px 18px; font-weight: 780; display: inline-flex; align-items: center; gap: 10px; }
-.signup:hover { background: var(--signup-hover); }
 .heroActions a + a, .caption a, .caption summary, .fit summary, .cover summary { text-decoration: underline; text-underline-offset: .2em; font-size: .9rem; font-weight: 650; }
 .hero p.trialTerms { font-size: .82rem; color: var(--muted); max-width: 44ch; }
 .cover, .post { background: white; overflow: clip; border: 1px solid #c6cfc4; border-radius: 16px; }

@@ -64,7 +64,7 @@ export default function CashPlan({
   const fields = {
     cash: "Available cash ($)",
     closing: "Expected closing date",
-    income: "Expected commission after fees ($)",
+    income: "Commission after fees ($)",
     reserve: "Tax reserve (%)",
   };
   function update(next: PlanData) {
@@ -72,7 +72,7 @@ export default function CashPlan({
     note("");
   }
   return (
-    <section className="tool-panel" style={{ maxWidth: "none" }}>
+    <section className="tool-panel cash-plan">
       <h2>Will my cash last until closing?</h2>
       <p>
         Enter bills due through your next closing. Expected income becomes
@@ -175,6 +175,7 @@ export default function CashPlan({
               </label>
               <button
                 type="button"
+                className="text-danger font-semibold"
                 onClick={() =>
                   update({
                     ...plan,
@@ -187,27 +188,6 @@ export default function CashPlan({
             </fieldset>
           );
         })}
-        <button
-          type="button"
-          className="secondary"
-          onClick={() =>
-            update({
-              ...plan,
-              bills: [
-                ...plan.bills,
-                {
-                  id: crypto.randomUUID(),
-                  label: "",
-                  amount: "",
-                  due: today,
-                  monthly: false,
-                },
-              ],
-            })
-          }
-        >
-          Add a bill
-        </button>
         {plan.closing && (
           <div className="result">
             <p>
@@ -230,10 +210,25 @@ export default function CashPlan({
             )}
           </div>
         )}
-        <button className="action small" type="submit">
-          Save plan
-        </button>
-        <span role="status"> {status}</span>
+        <div className="workspace-actions">
+          <button className="action small" type="submit">Save plan</button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              update({
+                ...plan,
+                bills: [
+                  ...plan.bills,
+                  { id: crypto.randomUUID(), label: "", amount: "", due: today, monthly: false },
+                ],
+              })
+            }
+          >
+            Add a bill
+          </button>
+          <span role="status">{status}</span>
+        </div>
       </form>
     </section>
   );

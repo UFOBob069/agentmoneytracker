@@ -88,7 +88,7 @@ export default function Paycheck({ closing, onSave }: Props) {
       {closing && !closing.closed && <label className="flex gap-2 items-center mb-4">
         <input type="checkbox" name="closed" disabled={busy} />Record this deal as closed
       </label>}
-      <button type="submit" className={styles.save} disabled={!valid || busy}>
+      <button type="submit" className="action w-full" disabled={!valid || busy}>
         {busy ? "Saving…" : closing ? "Save changes" : active ? "Save to my deals" : "Save my closing for free"} <ArrowRight size={19} aria-hidden="true" />
       </button>
       {!closing && !active && <p className={styles.terms}><strong>No card required.</strong> Save one closing and run unlimited estimates.</p>}

@@ -1,7 +1,7 @@
 "use client";
 import NumberField from "../../components/NumberField";
 import { CalendarDays, Check, Lightbulb, SlidersHorizontal, Target, UserRound } from "lucide-react";
-import { WorkspaceHeading, WorkspaceReadError } from "../../components/Workspace";
+import { dollars, WorkspaceHeading, WorkspaceReadError } from "../../components/Workspace";
 import Billing from "../../components/Billing";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
@@ -44,6 +44,7 @@ interface UserProfile {
 }
 
 interface CommissionSchedule {
+  companyUncapped?: boolean;
   id: string;
   userId: string;
   yearStart: Timestamp;
@@ -366,7 +367,8 @@ export default function SettingsPage() {
             {!commissionSchedules.length && <p className="notice mb-4"><Link href="/deals#new-closing">Start the three-step setup</Link> for your first closing. Use advanced settings below for historical contracts or fixed fees.</p>}
             <button
               onClick={() => setShowScheduleForm(!showScheduleForm)}
-              className="bg-forest text-white px-6 py-2 rounded-lg font-semibold transition-all duration-300"
+              aria-expanded={showScheduleForm}
+              className={showScheduleForm ? "secondary" : "action small"}
             >
               {showScheduleForm ? 'Cancel' : 'Add New Schedule'}
             </button>
@@ -409,14 +411,14 @@ export default function SettingsPage() {
                 <NumberField value={newSchedule.fixedCommissionAmount} onValueChange={value => setNewSchedule(s => ({ ...s, fixedCommissionAmount: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
               <div className="md:col-span-2 flex justify-end">
-                <button type="submit" disabled={loading} className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300">
+                <button type="submit" disabled={loading} className="action">
                   {loading ? 'Saving...' : 'Save Schedule'}
                 </button>
               </div>
             </form>
           )}
           <div className="overflow-x-auto">
-            <table className="min-w-full bg-white rounded-lg">
+            <table className="ledger-table min-w-full bg-white rounded-lg">
               <thead>
                 <tr>
                   <th className="px-4 py-2 text-left">Start Date</th>
@@ -433,16 +435,16 @@ export default function SettingsPage() {
               <tbody>
                 {commissionSchedules.sort((a, b) => (a.yearStart?.seconds || 0) - (b.yearStart?.seconds || 0)).map(sched => (
                   <tr key={sched.id} className="border-t">
-                    <td className="px-4 py-2">{sched.yearStart?.toDate ? sched.yearStart.toDate().toLocaleDateString() : ''}</td>
-                    <td className="px-4 py-2">{sched.commissionType}</td>
-                    <td className="px-4 py-2">{sched.companySplitPercent}</td>
-                    <td className="px-4 py-2">{sched.companySplitCap}</td>
-                    <td className="px-4 py-2">{sched.royaltyPercent}</td>
-                    <td className="px-4 py-2">{sched.royaltyCap}</td>
-                    <td className="px-4 py-2">{sched.estimatedTaxPercent}</td>
-                    <td className="px-4 py-2">{sched.fixedCommissionAmount}</td>
-                    <td className="px-4 py-2">
-                      <button onClick={() => handleDeleteSchedule(sched.id)} className="text-danger hover:underline">Delete</button>
+                    <td data-label="Start Date" className="px-4 py-2">{sched.yearStart?.toDate ? sched.yearStart.toDate().toLocaleDateString() : ''}</td>
+                    <td data-label="Type" className="px-4 py-2">{sched.commissionType}</td>
+                    <td data-label="Split %" className="px-4 py-2">{sched.companySplitPercent}</td>
+                    <td data-label="Split Cap" className="px-4 py-2">{sched.companyUncapped ? "Uncapped" : sched.companySplitCap != null ? dollars(Number(sched.companySplitCap)) : "—"}</td>
+                    <td data-label="Royalty %" className="px-4 py-2">{sched.royaltyPercent}</td>
+                    <td data-label="Royalty Cap" className="px-4 py-2">{sched.royaltyCap != null ? dollars(Number(sched.royaltyCap)) : "—"}</td>
+                    <td data-label="Tax %" className="px-4 py-2">{sched.estimatedTaxPercent}</td>
+                    <td data-label="Fixed Amt" className="px-4 py-2">{sched.fixedCommissionAmount != null ? dollars(Number(sched.fixedCommissionAmount)) : "—"}</td>
+                    <td data-label="Actions" className="px-4 py-2">
+                      <button onClick={() => handleDeleteSchedule(sched.id)} className="row-delete">Delete</button>
                     </td>
                   </tr>
                 ))}
@@ -452,7 +454,7 @@ export default function SettingsPage() {
         </div>
 
         {/* How It Works Section - moved below Commission Schedules */}
-        <div className="bg-forest rounded-lg p-8 mb-8 text-white">
+        <div className="bg-forest rounded-2xl p-5 sm:p-8 mb-8 text-white">
           <div className="flex items-center gap-3 mb-4">
             <span className="section-icon"><Lightbulb aria-hidden="true" /></span>
             <h3 className="text-xl font-bold">How It Works</h3>
@@ -491,7 +493,7 @@ export default function SettingsPage() {
                   name="firstName"
                   value={profile.firstName ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="Enter your first name"
                 />
               </div>
@@ -503,7 +505,7 @@ export default function SettingsPage() {
                   name="lastName"
                   value={profile.lastName ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="Enter your last name"
                 />
               </div>
@@ -515,7 +517,7 @@ export default function SettingsPage() {
                   name="email"
                   value={profile.email ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="your.email@example.com"
                 />
               </div>
@@ -527,7 +529,7 @@ export default function SettingsPage() {
                   name="phone"
                   value={profile.phone ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="(555) 123-4567"
                 />
               </div>
@@ -539,7 +541,7 @@ export default function SettingsPage() {
                   name="company"
                   value={profile.company ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="Your brokerage name"
                 />
               </div>
@@ -551,7 +553,7 @@ export default function SettingsPage() {
                   name="licenseNumber"
                   value={profile.licenseNumber ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="Real estate license number"
                 />
               </div>
@@ -562,7 +564,7 @@ export default function SettingsPage() {
                   name="state"
                   value={profile.state ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 >
                   <option value="">Select your state</option>
                   <option value="AL">Alabama</option>
@@ -625,7 +627,7 @@ export default function SettingsPage() {
                   name="zipCode"
                   value={profile.zipCode ?? ""}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="12345"
                 />
               </div>
@@ -651,7 +653,7 @@ export default function SettingsPage() {
                   onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="0.00"
                 />
                 <p className="text-xs text-muted mt-2">Target monthly take-home income</p>
@@ -665,7 +667,7 @@ export default function SettingsPage() {
                   onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="0.00"
                 />
                 <p className="text-xs text-muted mt-2">Target annual take-home income</p>
@@ -679,7 +681,7 @@ export default function SettingsPage() {
                   onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="0.00"
                 />
                 <p className="text-xs text-muted mt-2">Target emergency fund amount</p>
@@ -693,7 +695,7 @@ export default function SettingsPage() {
                   onValueChange={(value, name) => setProfile(previous => ({ ...previous, [name]: value }))}
                   min="0"
                   step="0.01"
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="0.00"
                 />
                 <p className="text-xs text-muted mt-2">Monthly retirement savings goal</p>
@@ -718,7 +720,7 @@ export default function SettingsPage() {
                   name="currency"
                   value={profile.currency ?? "USD"}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 >
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (€)</option>
@@ -734,7 +736,7 @@ export default function SettingsPage() {
                   name="timezone"
                   value={profile.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 >
                   <option value="America/New_York">Eastern Time</option>
                   <option value="America/Chicago">Central Time</option>
@@ -753,8 +755,8 @@ export default function SettingsPage() {
           <div className="flex justify-end">
             <button
               type="submit"
- disabled={loading}
-              className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={loading}
+              className="action"
             >
               {loading ? "Saving..." : "Save Settings"}
             </button>

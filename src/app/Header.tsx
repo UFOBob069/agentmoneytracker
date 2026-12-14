@@ -62,7 +62,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
         ];
   return (
     <>
-      <header className={home ? "brand-header home-header" : "brand-header"}>
+      <header className={`brand-header${home ? " home-header" : ""}${user ? " member-header" : ""}`}>
         <div className="nav-inner">
           <Link className="wordmark" href="/">
             <span className="brand-mark" aria-hidden="true" />

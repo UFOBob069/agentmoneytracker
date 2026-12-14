@@ -1,7 +1,7 @@
 "use client";
 import NumberField from "../../components/NumberField";
 import { Banknote, Calculator, ClipboardList, Plus, Target, TrendingUp, Wallet } from "lucide-react";
-import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
+import { WorkspaceHeading, Metric, dollars, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState, useRef } from "react";
 import { db } from "../../firebase";
 import Pipeline, { type PendingDeal } from "../../components/Pipeline";
@@ -384,6 +384,7 @@ export default function DealsPage() {
   }, []);
   useEffect(() => {
     let current = true;
+    if (location.hash === "#new-closing") setShowDraft(true);
     const id = new URLSearchParams(location.search).get("estimate");
     if (id) {
       user.getIdToken().then(token => fetch("/api/closing-estimate", {
@@ -723,21 +724,21 @@ export default function DealsPage() {
       <main className="workspace min-h-screen">
         <div className="workspace-inner">
 
-        <WorkspaceHeading title="Deals" description="Record a closing and see how much of your commission you keep.">
+        <WorkspaceHeading title="Deals" description="Record a closing and see how much of your commission you keep." action={{ href: "#deal-entry", label: "Add deal" }}>
           <LedgerExport filename="deals.csv" rows={deals} dateKey="closeDate" columns={[["closeDate", "Closing date"], ["address", "Property"], ["client", "Client"], ["totalDealAmount", "Sale price"], ["commissionPercent", "Commission percent"], ["agentCommission", "Gross commission"], ["companySplit", "Brokerage split"], ["royaltyUsed", "Royalty"], ["referralFee", "Referral fee"], ["transactionFee", "Transaction fee"], ["grossIncome", "Income before reserve"], ["estimatedTaxes", "Estimated tax reserve"], ["netIncome", "Take-home"]]}/>
         </WorkspaceHeading>
 
 
         <dl className="workspace-metrics">
-          <Metric icon={Banknote} label="Closed sales volume" detail="Total deal volume">${round2(totalDealAmount).toLocaleString()}</Metric>
-          <Metric icon={TrendingUp} label="Agent commission" detail="Your commission total">${round2(totalAgentCommission).toLocaleString()}</Metric>
-          <Metric icon={Wallet} label="Take-home" detail="Net after taxes">${round2(totalNetIncome).toLocaleString()}</Metric>
-          <Metric icon={Target} label="Caps Remaining" detail="Royalty + Company">{!mostRecentSchedule ? "Set up split" : mostRecentSchedule.companyUncapped && !Number(mostRecentSchedule.royaltyCap) ? "Uncapped" : "$" + round2(remainingRoyaltyCap + remainingCompanyCap).toLocaleString()}</Metric>
+          <Metric icon={Banknote} label="Sales volume" detail="Total deal volume">{dollars(round2(totalDealAmount))}</Metric>
+          <Metric icon={TrendingUp} label="Commission" detail="Your commission total">{dollars(round2(totalAgentCommission))}</Metric>
+          <Metric featured icon={Wallet} label="Take-home" detail="Net after taxes">{dollars(round2(totalNetIncome))}</Metric>
+          <Metric icon={Target} label="Caps left" detail="Royalty + Company">{!mostRecentSchedule ? "Set up split" : mostRecentSchedule.companyUncapped && !Number(mostRecentSchedule.royaltyCap) ? "Uncapped" : dollars(round2(remainingRoyaltyCap + remainingCompanyCap))}</Metric>
         </dl>
 
         {importIssue && <p className="notice" role="alert">{importIssue} <button className="text-action" onClick={() => setAttempt(n => n + 1)}>Retry</button></p>}
         <Pipeline uid={user.uid} onClose={openPending}/>
-        <div className="workspace-panel p-8 mb-8" ref={formPanel} tabIndex={-1} aria-labelledby="deal-form-title">
+        <div id="deal-entry" className="workspace-panel p-8 mb-8" ref={formPanel} tabIndex={-1} aria-labelledby="deal-form-title">
           <div className="flex items-center gap-3 mb-6">
             <span className="section-icon"><Plus aria-hidden="true" /></span>
           <div>
@@ -760,7 +761,7 @@ export default function DealsPage() {
                 name="address" 
                 value={form.address} 
                 onChange={handleChange} 
-                className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 required 
                 autoComplete="off" 
                 placeholder="Enter property address"
@@ -781,7 +782,7 @@ export default function DealsPage() {
                 name="client" 
                 value={form.client} 
                 onChange={handleChange} 
-                className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
 
                 placeholder="Enter client name"
               />
@@ -794,7 +795,7 @@ export default function DealsPage() {
                 name="closeDate" 
                 value={form.closeDate} 
                 onChange={handleChange} 
-                className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 required 
               />
             </div>
@@ -807,7 +808,7 @@ export default function DealsPage() {
                 onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                 step="0.01" 
                 min="0" 
-                className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 required 
                 placeholder="0.00"
               />
@@ -821,7 +822,7 @@ export default function DealsPage() {
                     required step="any"
                     min="0"
                     max="100"
-                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                    className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                     placeholder="Enter commission percentage"
                   />
 <p className="text-xs text-muted">Enter the rate for your side of this sale, before the brokerage split.</p></div>}
@@ -832,14 +833,14 @@ export default function DealsPage() {
                 <div>
                   <label className="block text-sm font-semibold text-ink mb-2">Fixed Commission</label>
                   <div className="w-full px-4 py-3 bg-paper rounded-lg text-muted">
-                    ${round2(safeNumber(commissionSchedule.fixedCommissionAmount)).toLocaleString()} per deal
+                    {dollars(round2(safeNumber(commissionSchedule.fixedCommissionAmount)))} per deal
                   </div>
                   <p className="text-xs text-muted mt-1">Fixed amount from commission schedule</p>
                   <p className="text-xs text-forest mt-1">Schedule: {commissionSchedule.yearStart?.toDate ? commissionSchedule.yearStart.toDate().toLocaleDateString() : ''}</p>
                 </div>
               ) : (
                 <div>
-                  <p className="text-xs text-muted mt-1">Commission schedule: Split {commissionSchedule.companySplitPercent}% / {commissionSchedule.companyUncapped ? 'Uncapped' : 'Cap $'+commissionSchedule.companySplitCap}, Royalty {commissionSchedule.royaltyPercent}% / Cap ${commissionSchedule.royaltyCap}, Tax {commissionSchedule.estimatedTaxPercent}%</p>
+                  <p className="text-xs text-muted mt-1">Commission schedule: Split {commissionSchedule.companySplitPercent}% / {commissionSchedule.companyUncapped ? 'Uncapped' : 'Cap '+dollars(safeNumber(commissionSchedule.companySplitCap))}, Royalty {commissionSchedule.royaltyPercent}% / Cap {dollars(safeNumber(commissionSchedule.royaltyCap))}, Tax {commissionSchedule.estimatedTaxPercent}%</p>
                   <p className="text-xs text-forest mt-1">Schedule: {commissionSchedule.yearStart?.toDate ? commissionSchedule.yearStart.toDate().toLocaleDateString() : ''}</p>
                 </div>
               );
@@ -853,7 +854,7 @@ export default function DealsPage() {
                 onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                 step="0.01" 
                 min="0" 
-                className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 placeholder="0.00"
               />
             </div>
@@ -866,7 +867,7 @@ export default function DealsPage() {
                 onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
                 step="0.01" 
                 min="0" 
-                className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                 placeholder="0.00"
               />
           </div>
@@ -887,19 +888,19 @@ export default function DealsPage() {
                 {Object.entries(breakdown.steps).map(([key, step]: [string, { label: string; amount: number; description: string }]) => (
                   <div key={key} className="bg-mist rounded-lg p-4 border border-rule">
                     <div className="text-xs font-semibold text-muted mb-1">{step.label}</div>
-                    <div className="text-lg font-bold text-ink mb-2">${round2(step.amount).toLocaleString()}</div>
+                    <div className="text-lg font-bold text-ink mb-2">{dollars(round2(step.amount))}</div>
                     <div className="text-xs text-muted leading-relaxed">{step.description}</div>
                   </div>
                 ))}
               </div>
               
-              <div className="mt-6 p-4 bg-mist rounded-lg border border-rule">
+              <div className="closing-result">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-semibold text-forest">Final Take-Home</div>
-                    <div className="text-xs text-forest">After fees and your estimated tax reserve</div>
+                    <div className="font-semibold">Final take-home</div>
+                    <div className="text-sm text-mist">After fees and your estimated tax reserve</div>
                   </div>
-                  <div className="text-2xl font-bold text-forest">${round2(breakdown.netIncome).toLocaleString()}</div>
+                  <div className="text-2xl font-bold">{dollars(round2(breakdown.netIncome))}</div>
                 </div>
               </div>
 
@@ -907,7 +908,7 @@ export default function DealsPage() {
               <div className="mt-8 flex flex-col items-center gap-3">
                 <button 
                   type="submit" form="new-closing" disabled={saving}
-                  className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300 "
+                  className="action"
                 >
                   Add Deal
                 </button>
@@ -935,7 +936,7 @@ export default function DealsPage() {
       </div>
           
         <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
+          <table className="ledger-table min-w-full text-sm">
             <thead>
                 <tr className="bg-paper border-b border-rule">
                   <th className="px-4 py-3 text-left font-semibold text-ink">Address</th>
@@ -955,32 +956,28 @@ export default function DealsPage() {
             <tbody>
               {deals.map((deal) => (
                   <tr key={deal.id} className="border-b border-rule hover:bg-paper transition-colors">
-                    <td className="px-4 py-3 font-medium">{String(deal.address ?? "")}</td>
-                    <td className="px-4 py-3">{String(deal.client ?? "")}</td>
-                    <td className="px-4 py-3 text-muted">{String(deal.closeDate ?? "")}</td>
-                    <td className="px-4 py-3 font-semibold text-forest">${round2(deal.totalDealAmount || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-forest">${round2(deal.agentCommission || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-ochre">${round2(deal.companySplit || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-forest">${round2(deal.royaltyUsed || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-forest">${round2(deal.referralFee || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-forest">${round2(deal.transactionFee || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-danger">${round2(deal.estimatedTaxes || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3 font-semibold text-forest">${round2(deal.netIncome || 0).toLocaleString()}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="Address" className="px-4 py-3 font-medium">{String(deal.address ?? "")}</td>
+                    <td data-label="Client" className="px-4 py-3">{String(deal.client ?? "")}</td>
+                    <td data-label="Date" className="px-4 py-3 text-muted">{String(deal.closeDate ?? "")}</td>
+                    <td data-label="Total Deal" className="px-4 py-3 font-semibold text-forest">{dollars(round2(deal.totalDealAmount || 0))}</td>
+                    <td data-label="Agent Commission" className="px-4 py-3 font-semibold text-forest">{dollars(round2(deal.agentCommission || 0))}</td>
+                    <td data-label="Company Split" className="px-4 py-3 font-semibold text-ochre">{dollars(round2(deal.companySplit || 0))}</td>
+                    <td data-label="Royalty" className="px-4 py-3 font-semibold text-forest">{dollars(round2(deal.royaltyUsed || 0))}</td>
+                    <td data-label="Referral Fee" className="px-4 py-3 font-semibold text-forest">{dollars(round2(deal.referralFee || 0))}</td>
+                    <td data-label="Transaction Fee" className="px-4 py-3 font-semibold text-forest">{dollars(round2(deal.transactionFee || 0))}</td>
+                    <td data-label="Estimated Taxes" className="px-4 py-3 font-semibold text-danger">{dollars(round2(deal.estimatedTaxes || 0))}</td>
+                    <td data-label="Net Income" className="px-4 py-3 font-semibold text-forest">{dollars(round2(deal.netIncome || 0))}</td>
+                    <td data-label="Actions" className="px-4 py-3">
                       <button
                         onClick={() => openEditModal(deal)}
-                        className="px-3 py-1 rounded-lg text-sm font-medium bg-mist text-forest hover:bg-mist hover:text-forest mr-2"
+                        className="row-edit"
                       >
                         Edit
                       </button>
                       <button
                         onClick={() => handleDelete(deal.id)}
- disabled={deletingId === deal.id}
-                        className={`px-3 py-1 rounded-lg text-sm font-medium transition-all duration-200 ${
-                          deletingId === deal.id
-                            ? 'bg-paper text-muted cursor-not-allowed'
-                            : 'bg-danger-soft text-danger hover:bg-danger-soft hover:text-danger'
-                        }`}
+                        disabled={deletingId === deal.id}
+                        className="row-delete"
                       >
                         {deletingId === deal.id ? (
                           <span className="flex items-center gap-1">
@@ -1012,9 +1009,9 @@ export default function DealsPage() {
       </div>
       {/* Edit Deal Modal */}
       {editModalOpen && editingDeal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="workspace-dialog p-8 w-full max-w-lg relative">
-            <button onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-3">
+          <div className="workspace-dialog w-full max-w-lg relative">
+            <button aria-label="Close editor" onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
             <h3 className="text-2xl font-bold mb-4">Edit Deal</h3>
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
@@ -1045,9 +1042,9 @@ export default function DealsPage() {
                 <label className="block text-sm font-semibold text-ink mb-2">Transaction Fee</label>
                 <NumberField name="transactionFee" value={editForm.transactionFee ?? ''} onValueChange={(value, name) => setEditForm(previous => ({ ...previous, [name]: value }))} className="w-full px-4 py-3 border border-rule rounded-lg" />
               </div>
-              <div className="flex justify-end gap-2 mt-6">
-                <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-lg bg-paper text-ink font-semibold">Cancel</button>
-                <button type="submit" disabled={editLoading} className="px-6 py-2 rounded-lg bg-forest text-white font-semibold shadow hover:bg-forest disabled:opacity-60">
+              <div className="dialog-actions">
+                <button type="button" onClick={closeEditModal} className="secondary">Cancel</button>
+                <button type="submit" disabled={editLoading} className="action small">
                   {editLoading ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>

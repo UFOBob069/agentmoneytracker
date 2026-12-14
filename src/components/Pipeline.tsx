@@ -66,7 +66,7 @@ export default function Pipeline({
               </button>
               <button
                 type="button"
-                className="text-action"
+                className="text-danger font-semibold"
                 onClick={async () => {
                   if (!confirm("Remove this pending deal?")) return;
                   try {

@@ -93,7 +93,7 @@ function FreeClosing({ user, id }: { user: User; id: string | null }) {
         {(closing || limit) && <div className="mt-6">
           <Link className="text-action" href="/my-commission">Calculate another closing →</Link>
           <p className="mt-5 mb-2">Track unlimited deals, expenses, mileage and your cash between closings for $4.97/month or $49.99/year.</p>
-          <Link href={upgrade} className={styles.upgrade} onClick={() => track("trial_cta_click", { placement: "free_dashboard" })}>
+          <Link href={upgrade} className="action small" onClick={() => track("trial_cta_click", { placement: "free_dashboard" })}>
             {limit ? "Upgrade to save this deal" : "Try the full workspace"}
           </Link>
         </div>}
