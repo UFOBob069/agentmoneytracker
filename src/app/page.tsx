@@ -36,7 +36,7 @@ export default function Home() {
             See what stays with you after your brokerage split, fees, and what you set aside for taxes.
           </p>
           <div className={styles.heroActions}>
-            <Link data-free-placement="hero" href="/signup?free=1" className={styles.signup}>Track my first closing free <span aria-hidden="true">→</span></Link>
+            <Link data-free-placement="hero" href="/signup?free=1" className="action">Track my first closing free <span aria-hidden="true">→</span></Link>
             <Link href="#calculator">Try the calculator</Link>
           </div>
           <p className={styles.trialTerms}>One closing free · Unlimited estimates · No card required.</p>

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Download } from "lucide-react";
 import { saveCsv, type ExportColumn } from "../lib/ledger";
 export default function LedgerExport({
   rows,
@@ -16,8 +17,8 @@ export default function LedgerExport({
     [to, setTo] = useState("");
   return (
     <details className="relative">
-      <summary className="secondary cursor-pointer">Export CSV</summary>
-      <div className="absolute right-0 top-full z-10 bg-white border rounded-lg shadow-lg p-4 min-w-60">
+      <summary className="secondary cursor-pointer"><Download size={17} aria-hidden="true" />Export CSV</summary>
+      <div className="absolute right-0 top-full mt-2 z-10 bg-white border border-rule rounded-xl shadow-lg p-4 min-w-60">
         <div className="tool-fields">
           <label>
             From

@@ -1,7 +1,7 @@
 "use client";
 import NumberField from "../../components/NumberField";
 import { Banknote, ChartColumn, ClipboardList, Gauge, Plus } from "lucide-react";
-import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
+import { WorkspaceHeading, Metric, dollars, WorkspaceReadError } from "../../components/Workspace";
 import DealPicker from "../../components/DealPicker";
 import React, { useEffect, useState, useRef } from "react";
 import { db } from "../../firebase";
@@ -372,19 +372,19 @@ export default function MileagePage() {
         <div className="workspace-inner">
           {mileageEntries.some(row=>row.date && mileageRate(row.date)!==undefined && row.costPerMile!==mileageRate(row.date)) && <p className="notice">Some trips use a different rate from the IRS business rate for their date. Review them in Mileage History before exporting. Custom rates can be intentional.</p>}
 
-        <WorkspaceHeading title="Mileage" description="Log business trips and keep a record of your mileage deductions.">
+        <WorkspaceHeading title="Mileage" description="Log business trips and keep a record of your mileage deductions." action={{ href: "#trip-entry", label: "Log trip" }}>
           <LedgerExport filename="mileage.csv" rows={mileageEntries} columns={[["date", "Trip date"], ["beginAddress", "From"], ["endAddress", "To"], ["roundTrip", "Round trip"], ["odometerStart", "Start odometer"], ["odometerEnd", "End odometer"], ["miles", "Miles"], ["costPerMile", "Rate per mile"], ["totalCost", "Mileage deduction"], ["deal", "Deal"], ["notes", "Notes"]]}/>
         </WorkspaceHeading>
 
 
           <dl className="workspace-metrics">
-          <Metric icon={Gauge} label="Total Miles" detail="Business miles logged">{totalMiles.toFixed(1)}</Metric>
-          <Metric icon={Banknote} label="Total Deduction" detail="Tax deductible amount">${totalCost.toFixed(2)}</Metric>
-          <Metric icon={ChartColumn} label="Avg Rate" detail="Per mile average">${averageCostPerMile.toFixed(2)}</Metric>
+          <Metric featured icon={Gauge} label="Total miles" detail="Business miles logged">{totalMiles.toFixed(1)}</Metric>
+          <Metric icon={Banknote} label="Deduction" detail="Tax deductible amount">{dollars(totalCost)}</Metric>
+          <Metric icon={ChartColumn} label="Average rate" detail="Per mile average">${averageCostPerMile.toFixed(2)}</Metric>
         </dl>
 
           {/* Add Mileage Form */}
-          <div className="workspace-panel p-8 mb-8">
+          <div id="trip-entry" className="workspace-panel p-8 mb-8" tabIndex={-1}>
             <div className="flex items-center gap-3 mb-6">
               <span className="section-icon"><Plus aria-hidden="true" /></span>
               <div>
@@ -395,33 +395,17 @@ export default function MileagePage() {
             
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Tracking Method Toggle */}
-              <div className="bg-paper rounded-lg p-4">
-                <label className="block text-sm font-semibold text-ink mb-3">Tracking Method</label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTrackingMethod('address')}
-                    className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
-                      trackingMethod === 'address'
-                        ? 'bg-forest text-white shadow-md'
-                        : 'bg-white text-ink border border-rule hover:bg-paper'
-                    }`}
-                  >
-                    Address-based
+              <fieldset className="trip-method">
+                <legend>Tracking method</legend>
+                <div>
+                  <button type="button" aria-pressed={trackingMethod === 'address'} onClick={() => setTrackingMethod('address')}>
+                    Addresses
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setTrackingMethod('odometer')}
-                    className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all ${
-                      trackingMethod === 'odometer'
-                        ? 'bg-forest text-white shadow-md'
-                        : 'bg-white text-ink border border-rule hover:bg-paper'
-                    }`}
-                  >
-                    Odometer-based
+                  <button type="button" aria-pressed={trackingMethod === 'odometer'} onClick={() => setTrackingMethod('odometer')}>
+                    Odometer
                   </button>
                 </div>
-              </div>
+              </fieldset>
 
               {/* Address-based inputs */}
               {trackingMethod === 'address' && (
@@ -433,7 +417,7 @@ export default function MileagePage() {
                       name="beginAddress" 
                       value={form.beginAddress} 
                       onChange={handleChange} 
-                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                      className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                       required={trackingMethod === 'address'}
                       autoComplete="off" 
                       placeholder="Enter starting address"
@@ -454,7 +438,7 @@ export default function MileagePage() {
                       name="endAddress" 
                       value={form.endAddress} 
                       onChange={handleChange} 
-                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                      className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                       required={trackingMethod === 'address'}
                       autoComplete="off" 
                       placeholder="Enter destination address"
@@ -479,7 +463,7 @@ export default function MileagePage() {
                       name="odometerStart" 
                       value={form.odometerStart} 
                       onValueChange={(value, name) => { setCalculatedMiles(null); setForm(previous => ({ ...previous, [name]: value })); }}
-                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                      className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                       required={trackingMethod === 'odometer'}
                       placeholder="e.g., 12,345"
                       step="0.1"
@@ -494,7 +478,7 @@ export default function MileagePage() {
                       name="odometerEnd" 
                       value={form.odometerEnd} 
                       onValueChange={(value, name) => { setCalculatedMiles(null); setForm(previous => ({ ...previous, [name]: value })); }}
-                      className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                      className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                       required={trackingMethod === 'odometer'}
                       placeholder="e.g., 12,450"
                       step="0.1"
@@ -528,7 +512,7 @@ export default function MileagePage() {
                     onValueChange={(value, name) => { dateTouched.current = true; setForm(previous => ({ ...previous, [name]: value })); }}
                     step="any"
                     min="0" 
-                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                    className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                     required 
                   />
                   <p className="text-xs text-muted mt-1">{mileageRate(form.date) === undefined ? "Enter a rate for this trip date." : "IRS business rate for this date: $" + mileageRate(form.date) + "/mile"}</p>
@@ -541,7 +525,7 @@ export default function MileagePage() {
                     name="date" 
                     value={form.date} 
                     onChange={handleChange} 
-                    className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                    className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                     required 
                   />
                 </div>
@@ -560,7 +544,7 @@ export default function MileagePage() {
                   onChange={handleChange} 
                   rows={3}
                   placeholder="Additional trip details..." 
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all resize-none"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors resize-none"
                 />
               </div>
 
@@ -571,20 +555,20 @@ export default function MileagePage() {
                   </div>
                 )}
                 
-                <div className="flex gap-4">
+                <div className="flex flex-col sm:flex-row gap-4">
                   <button 
                     type="button" 
                     onClick={handleCalculateMiles} 
- disabled={calculating || (trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))}
-                    className="flex-1 bg-paper text-ink px-6 py-3 rounded-lg font-semibold shadow hover:bg-rule transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                    disabled={calculating || (trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))}
+                    className="secondary flex-1"
                   >
                     {calculating ? "Calculating..." : "Calculate Miles"}
                   </button>
                   
                   <button 
                     type="submit" 
- disabled={submitting || (!calculatedMiles && ((trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))))}
-                    className="flex-1 bg-forest text-white px-6 py-3 rounded-lg font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed "
+                    disabled={submitting || (!calculatedMiles && ((trackingMethod === 'address' && (!form.beginAddress || !form.endAddress)) || (trackingMethod === 'odometer' && (!form.odometerStart || !form.odometerEnd))))}
+                    className="action flex-1"
                   >
                     {submitting ? "Adding..." : "Add Mileage Entry"}
                   </button>
@@ -610,7 +594,7 @@ export default function MileagePage() {
             </div>
             
             <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
+              <table className="ledger-table min-w-full text-sm">
                 <thead>
                   <tr className="bg-paper border-b border-rule">
                     <th className="px-4 py-3 text-left font-semibold text-ink">Date</th>
@@ -626,8 +610,8 @@ export default function MileagePage() {
                 <tbody>
                   {mileageEntries.map((entry) => (
                     <tr key={entry.id} className="border-b border-rule hover:bg-paper transition-colors">
-                      <td className="px-4 py-3 text-muted">{String(entry.date ?? "")}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Date" className="px-4 py-3 text-muted">{String(entry.date ?? "")}</td>
+                      <td data-label="Details" className="px-4 py-3">
                         {entry.odometerStart != null && entry.odometerEnd != null ? (
                           <div className="text-sm">
                             <div className="font-medium">Odometer</div>
@@ -647,24 +631,24 @@ export default function MileagePage() {
                           <div className="text-xs text-forest font-medium mt-1">Round Trip</div>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-forest">{(entry.miles || 0).toFixed(1)}</td>
-                      <td className="px-4 py-3 text-muted">${(entry.costPerMile || 0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td>
-                      <td className="px-4 py-3 font-semibold text-forest">${(entry.totalCost || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3 text-muted">{String(entry.deal ?? "") || "-"}</td>
-                      <td className="px-4 py-3 text-muted max-w-xs truncate" title={String(entry.notes ?? "")}>
+                      <td data-label="Miles" className="px-4 py-3 font-semibold text-forest">{(entry.miles || 0).toFixed(1)}</td>
+                      <td data-label="Rate" className="px-4 py-3 text-muted">${(entry.costPerMile || 0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4})}</td>
+                      <td data-label="Total" className="px-4 py-3 font-semibold text-forest">{dollars(entry.totalCost || 0)}</td>
+                      <td data-label="Deal" className="px-4 py-3 text-muted">{String(entry.deal ?? "") || "-"}</td>
+                      <td data-label="Notes" className="px-4 py-3 text-muted max-w-xs truncate" title={String(entry.notes ?? "")}>
                         {String(entry.notes ?? "") || "-"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Actions" className="px-4 py-3">
                         <button
                           onClick={() => openEditModal(entry)}
-                          className="text-forest hover:text-forest font-medium mr-2"
+                          className="row-edit"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => handleDelete(entry.id)}
- disabled={deletingId === entry.id}
-                          className="text-danger hover:text-danger font-medium disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                          disabled={deletingId === entry.id}
+                          className="row-delete"
                         >
                           {deletingId === entry.id ? "Deleting..." : "Delete"}
                         </button>
@@ -689,9 +673,9 @@ export default function MileagePage() {
         </div>
         {/* Edit Mileage Modal */}
         {editModalOpen && editingEntry && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="workspace-dialog p-8 w-full max-w-lg relative">
-              <button onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-3">
+            <div className="workspace-dialog w-full max-w-lg relative">
+              <button aria-label="Close editor" onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
               <h3 className="text-2xl font-bold mb-4">Edit Mileage Entry</h3>
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div>
@@ -732,9 +716,9 @@ export default function MileagePage() {
                   <label className="block text-sm font-semibold text-ink mb-2">Notes</label>
                   <textarea name="notes" value={editForm.notes || ''} onChange={handleEditChange} rows={3} className="w-full px-4 py-3 border border-rule rounded-lg resize-none" />
                 </div>
-                <div className="flex justify-end gap-2 mt-6">
-                  <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-lg bg-paper text-ink font-semibold">Cancel</button>
-                  <button type="submit" disabled={editLoading} className="px-6 py-2 rounded-lg bg-forest text-white font-semibold shadow hover:bg-forest disabled:opacity-60">
+                <div className="dialog-actions">
+                  <button type="button" onClick={closeEditModal} className="secondary">Cancel</button>
+                  <button type="submit" disabled={editLoading} className="action small">
                     {editLoading ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>

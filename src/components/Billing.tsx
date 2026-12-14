@@ -44,7 +44,7 @@ export default function Billing() {
           {s?.stripeCustomerId && s.status ? (
             <button
               type="button"
-              className="action"
+              className="secondary"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);

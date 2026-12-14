@@ -2,7 +2,7 @@
 import TaxReport from "../../components/TaxReport";
 import IncomeChart, {sampleMonths} from "../../components/IncomeChart";
 import { Banknote, Building2, ChartColumn, ClipboardList, Receipt, TrendingUp, Wallet } from "lucide-react";
-import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
+import { WorkspaceHeading, Metric, dollars, WorkspaceReadError } from "../../components/Workspace";
 import React, { useEffect, useState } from "react";
 import { db } from "../../firebase";
 import { collection, query, where, onSnapshot, Timestamp, orderBy, QuerySnapshot, DocumentData, QueryDocumentSnapshot, doc } from "firebase/firestore";
@@ -374,15 +374,20 @@ export default function DashboardPage() {
     <main className="workspace min-h-screen">
       <div className="workspace-inner">
 
-        <WorkspaceHeading title="Financial dashboard" description="Your closings, spending, and cash forecast in one place." />
+        <WorkspaceHeading
+          title="Financial dashboard"
+          description="Your closings, spending, and cash forecast in one place."
+          action={{ href: "/deals#new-closing", label: commissionSchedules.length ? "Add deal" : "Set up my split" }}
+        />
 
 
-        {!commissionSchedules.length && <div className="notice mb-6">Set up your brokerage split, choose a cap, then record your first closing. <Link className="text-action" href="/deals">Start setup →</Link></div>}
+        {!commissionSchedules.length && <div className="notice mb-6">Set up your brokerage split, choose a cap, then record your first closing.</div>}
 
         {/* Commission Year Selector */}
-        {selectedSchedule && <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
-          <label className="font-semibold text-ink mr-2">Cap tracking period</label>
+        {selectedSchedule && <div className="cap-period">
+          <label htmlFor="cap-range">Cap tracking period</label>
           <select
+            id="cap-range"
             value={selectedScheduleId || ''}
             onChange={e => setSelectedScheduleId(e.target.value)}
             className="px-4 py-2 border border-rule rounded-lg"
@@ -396,15 +401,16 @@ export default function DashboardPage() {
               );
             })}
           </select>
-          {selectedSchedule && (
-            <span className="ml-4 text-sm text-muted">Split: {selectedSchedule.companySplitPercent}% · {selectedSchedule.companyUncapped ? 'Uncapped' : 'Cap $'+selectedSchedule.companySplitCap}, Royalty: {selectedSchedule.royaltyPercent}% / ${selectedSchedule.royaltyCap}, Tax: {selectedSchedule.estimatedTaxPercent}%</span>
-          )}
+          <span>
+            Split&nbsp;{selectedSchedule.companySplitPercent}% · {selectedSchedule.companyUncapped ? 'Uncapped' : 'Cap ' + dollars(safeNumber(selectedSchedule.companySplitCap))} ·{' '}
+            Royalty&nbsp;{selectedSchedule.royaltyPercent}% / {dollars(safeNumber(selectedSchedule.royaltyCap))} · Tax&nbsp;{selectedSchedule.estimatedTaxPercent}%
+          </span>
         </div>}
         <dl className="workspace-metrics">
-          <Metric icon={Banknote} label="Closed sales volume" detail="All time">${totalDealAmount.toLocaleString()}</Metric>
-          <Metric icon={TrendingUp} label="Agent commission" detail="Gross commission · all time">${totalAgentCommission.toLocaleString()}</Metric>
-          <Metric icon={Wallet} label="Take-home" detail="After estimated tax reserve · all time">${totalNetIncome.toLocaleString()}</Metric>
-          <Metric icon={Receipt} label="Cash expenses" detail="Cash spent · all time">${totalExpenses.toLocaleString()}</Metric>
+          <Metric icon={Banknote} label="Sales volume" detail="All time">{dollars(totalDealAmount)}</Metric>
+          <Metric icon={TrendingUp} label="Commission" detail="Gross commission · all time">{dollars(totalAgentCommission)}</Metric>
+          <Metric featured icon={Wallet} label="Take-home" detail="After estimated tax reserve · all time">{dollars(totalNetIncome)}</Metric>
+          <Metric icon={Receipt} label="Cash expenses" detail="Cash spent · all time">{dollars(totalExpenses)}</Metric>
         </dl>
 
         {profileReady ? <CashPlan key={user.uid} uid={user.uid} saved={userProfile?.cashPlan} goal={Number(userProfile?.emergencyFund)||0}/> : null}
@@ -421,7 +427,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-2xl font-bold text-ink">${ytdRoyaltyUsage.toLocaleString()}</div>
+                <div className="text-2xl font-bold text-ink">{dollars(ytdRoyaltyUsage)}</div>
                 <div className="text-sm text-muted">{safeNumber(selectedSchedule?.royaltyCap) > 0 ? "of $" + safeNumber(selectedSchedule?.royaltyCap).toLocaleString() : "paid this period"}</div>
               </div>
             </div>
@@ -446,7 +452,7 @@ export default function DashboardPage() {
                 !safeNumber(selectedSchedule?.royaltyCap) ? 'text-muted' : remainingRoyaltyCap <= 0 ? 'text-forest' :
                 remainingRoyaltyCap < safeNumber(selectedSchedule?.royaltyCap) * 0.1 ? 'text-ochre' : 'text-forest'
               }`}>
-                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.royaltyCap) ? 'No cap applies' : remainingRoyaltyCap <= 0 ? 'Cap reached!'  : `$${remainingRoyaltyCap.toLocaleString()} remaining`}
+                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.royaltyCap) ? 'No cap applies' : remainingRoyaltyCap <= 0 ? 'Cap reached!'  : `${dollars(remainingRoyaltyCap)} remaining`}
               </span>
               <span className="text-muted">
                 {scheduleRange?.start && scheduleRange.end && <>{scheduleRange.start.toLocaleDateString()} – {scheduleRange.end.toLocaleDateString()}</>}
@@ -465,7 +471,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-2xl font-bold text-ink">${ytdCompanySplitUsage.toLocaleString()}</div>
+                <div className="text-2xl font-bold text-ink">{dollars(ytdCompanySplitUsage)}</div>
                 <div className="text-sm text-muted">{safeNumber(selectedSchedule?.companySplitCap) > 0 ? "of $" + safeNumber(selectedSchedule?.companySplitCap).toLocaleString() : "paid this period"}</div>
               </div>
             </div>
@@ -490,7 +496,7 @@ export default function DashboardPage() {
                 !safeNumber(selectedSchedule?.companySplitCap) ? 'text-muted' : remainingCompanyCap <= 0 ? 'text-forest' :
                 remainingCompanyCap < safeNumber(selectedSchedule?.companySplitCap) * 0.1 ? 'text-ochre' : 'text-forest'
               }`}>
-                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.companySplitCap) ? 'No cap applies' : remainingCompanyCap <= 0 ? 'Cap reached!'  : `$${remainingCompanyCap.toLocaleString()} remaining`}
+                {!selectedSchedule ? <Link href="/deals">Set up your cap →</Link> : !Number(selectedSchedule.companySplitCap) ? 'No cap applies' : remainingCompanyCap <= 0 ? 'Cap reached!'  : `${dollars(remainingCompanyCap)} remaining`}
               </span>
               <span className="text-muted">
                 {scheduleRange?.start && scheduleRange.end && <>{scheduleRange.start.toLocaleDateString()} – {scheduleRange.end.toLocaleDateString()}</>}
@@ -513,15 +519,15 @@ export default function DashboardPage() {
               <div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="bg-mist rounded-lg p-4">
-                  <div className="text-2xl font-bold text-forest">${averageMonthlyNet.toLocaleString()}</div>
+                  <div className="text-2xl font-bold text-forest">{dollars(averageMonthlyNet)}</div>
                   <div className="text-sm text-muted">Average Monthly Net</div>
                 </div>
                 <div className="bg-mist rounded-lg p-4">
-                  <div className="text-2xl font-bold text-forest">${bestMonth.toLocaleString()}</div>
+                  <div className="text-2xl font-bold text-forest">{dollars(bestMonth)}</div>
                   <div className="text-sm text-muted">Best Month</div>
                 </div>
                 <div className="bg-mist rounded-lg p-4">
-                  <div className="text-2xl font-bold text-forest">${(totalNetIncome - totalExpenses).toLocaleString()}</div>
+                  <div className="text-2xl font-bold text-forest">{dollars(totalNetIncome - totalExpenses)}</div>
                   <div className="text-sm text-muted">Total Net (All Time)</div>
                 </div>
               </div>
@@ -550,7 +556,7 @@ export default function DashboardPage() {
                     <div className="text-sm text-muted">{String(deal.closeDate ?? "")}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-forest">${(deal.netIncome || 0).toLocaleString()}</div>
+                    <div className="font-semibold text-forest">{dollars(deal.netIncome || 0)}</div>
                     <div className="text-xs text-muted">Net Income</div>
                   </div>
                 </div>
@@ -577,7 +583,7 @@ export default function DashboardPage() {
                     <div className="text-sm text-muted">{String(expense.date ?? "")}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-danger">-${(expense.amount || 0).toLocaleString()}</div>
+                    <div className="font-semibold text-danger">-{dollars(expense.amount || 0)}</div>
                     <div className="text-xs text-muted">{String(expense.category ?? "")}</div>
                   </div>
                 </div>

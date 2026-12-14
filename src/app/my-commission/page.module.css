@@ -42,12 +42,8 @@
 .total strong { font-size: clamp(1.85rem, 3.2vw, 2.6rem); letter-spacing: -.05em; overflow-wrap: anywhere; }
 .fields { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 12px 18px; }
 .fields label { font-size: .81rem; line-height: 1.4; font-weight: 600; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
-.fields input { display: block; width: 100%; border: 1px solid #92a89a; border-radius: 6px; padding: 9px; margin-top: 4px; font-size: 1rem; }
-.upgrade { display: inline-flex; padding: 10px 14px; border: 2px solid #382416; border-radius: 8px; background: var(--signup-color); color: #281c10; box-shadow: 0 3px 0 #382416; font-weight: 730; }
-.upgrade:hover { background: var(--signup-hover); }
-.save { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; background: var(--signup-color); color: #281c10; border: 2px solid #382416; box-shadow: 0 3px 0 #382416; border-radius: 9px; font-weight: 780; }
-.save:hover { background: var(--signup-hover); }
-.save:disabled { opacity: .55; }
+.fields input { display: block; width: 100%; border: 1px solid #97aa9c; border-radius: 8px; padding: 9px; margin-top: 4px; font-size: 1rem; background: var(--paper); }
+.card input[type="checkbox"] { accent-color: var(--green); width: 17px; height: 17px; }
 .quote { grid-area: quote; margin-top: 28px; border-left: 3px solid #a2ba7e; padding-left: 16px; max-width: 40ch; }
 .quote div { color: #866018; letter-spacing: .09em; }
 .quote blockquote { margin-block: 6px; font-weight: 550; line-height: 1.45; }

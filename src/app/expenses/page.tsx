@@ -1,7 +1,7 @@
 "use client";
 import NumberField from "../../components/NumberField";
 import { ChartColumn, ClipboardList, FileText, Folder, Plus, Receipt } from "lucide-react";
-import { WorkspaceHeading, Metric, WorkspaceReadError } from "../../components/Workspace";
+import { WorkspaceHeading, Metric, dollars, WorkspaceReadError } from "../../components/Workspace";
 import ExpenseImport from "../../components/ExpenseImport";
 import RecurringExpenses, {nextMonth} from "../../components/RecurringExpenses";
 import DealPicker from "../../components/DealPicker";
@@ -302,20 +302,20 @@ export default function ExpensesPage() {
       <main className="workspace min-h-screen">
         <div className="workspace-inner">
 
-        <WorkspaceHeading title="Expenses" description="Track business spending, attach receipts, and export your records.">
+        <WorkspaceHeading title="Expenses" description="Track business spending, attach receipts, and export your records." action={{ href: "#expense-entry", label: "Add expense" }}>
           <LedgerExport filename="expenses.csv" rows={allExpenses.map(row=>({...row,cash:row.type==="expense"?row.amount:"",deduction:row.type==="mileage"?row.amount:""}))} columns={[["date", "Date"], ["type", "Record type"], ["category", "Category"], ["cash", "Cash expense"], ["deduction", "Mileage deduction"], ["miles", "Miles"], ["costPerMile", "Rate per mile"], ["beginAddress", "From"], ["endAddress", "To"], ["odometerStart", "Start odometer"], ["odometerEnd", "End odometer"], ["notes", "Notes"], ["deal", "Deal"], ["receiptUrl", "Receipt"]]}/>
         </WorkspaceHeading>
 
 
           <dl className="workspace-metrics">
-          <Metric icon={Receipt} label="Cash expenses" detail="Cash spent · all time">${totalExpenses.toLocaleString()}</Metric>
-          <Metric icon={ClipboardList} label="Total Entries" detail="Expense records">{allExpenses.length}</Metric>
+          <Metric featured icon={Receipt} label="Cash expenses" detail="Cash spent · all time">{dollars(totalExpenses)}</Metric>
+          <Metric icon={ClipboardList} label="Total entries" detail="Expense records">{allExpenses.length}</Metric>
           <Metric icon={Folder} label="Categories" detail="Active categories">{Object.keys(expensesByCategory).length}</Metric>
         </dl>
 
           <RecurringExpenses uid={user.uid}/><ExpenseImport uid={user.uid}/>
           {/* Add Expense Form */}
-          <div className="workspace-panel p-8 mb-8">
+          <div id="expense-entry" className="workspace-panel p-8 mb-8" tabIndex={-1}>
             <div className="flex items-center gap-3 mb-6">
               <span className="section-icon"><Plus aria-hidden="true" /></span>
               <div>
@@ -332,7 +332,7 @@ export default function ExpensesPage() {
                   name="date" 
                   value={form.date} 
                   onChange={handleChange} 
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   required 
                 />
               </div>
@@ -343,7 +343,7 @@ export default function ExpensesPage() {
                   name="category" 
                   value={form.category} 
                   onChange={handleChange} 
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   required
                 >
                   <option value="">Select category...</option>
@@ -363,7 +363,7 @@ export default function ExpensesPage() {
                   min="0" 
                   value={form.amount} 
                   onValueChange={(value, name) => setForm(previous => ({ ...previous, [name]: value }))}
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   required 
                   placeholder="0.00"
                 />
@@ -376,18 +376,18 @@ export default function ExpensesPage() {
                   name="notes" 
                   value={form.notes} 
                   onChange={handleChange} 
-                  className="w-full px-4 py-3 border border-rule rounded-lg focus:ring-2 focus:ring-forest focus:border-transparent transition-all"
+                  className="w-full px-4 py-3 border border-rule rounded-lg transition-colors"
                   placeholder="Brief description"
                 />
               </div>
               
               <div className="md:col-span-2">
                 <label className="block text-sm font-semibold text-ink mb-2">Receipt (optional)</label>
-                <div className="relative border-2 border-dashed border-rule rounded-lg p-6 text-center hover:border-forest transition-colors">
+                <div className="relative border-2 border-dashed border-rule rounded-lg p-6 text-center hover:border-forest focus-within:outline-2 focus-within:outline-forest transition-colors">
                   <input 
                     type="file" 
                     name="receipt" 
-                    accept="image/*,application/pdf" 
+                    aria-label="Upload receipt" accept="image/*,application/pdf"
                     onChange={handleChange} 
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
                   />
@@ -397,7 +397,7 @@ export default function ExpensesPage() {
                     <p className="text-sm text-muted">Supports images and PDFs</p>
                   </div>
                 </div>
-                <label className="text-action">Take a receipt photo<input name="receipt" type="file" accept="image/*" capture="environment" className="block" onChange={handleChange}/></label>
+                <label className="secondary photo-picker">Take a receipt photo<input name="receipt" type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleChange}/></label>
                 {form.receipt && <p>Selected receipt: {form.receipt.name}</p>}
                 {uploadProgress !== null && (
                   <div className="mt-3">
@@ -429,8 +429,8 @@ export default function ExpensesPage() {
                 )}
                 <button 
                   type="submit" 
- disabled={loading}
-                  className="bg-forest text-white px-8 py-3 rounded-lg font-semibold transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
+                  disabled={loading}
+                  className="action"
                 >
                   {loading ? "Adding..." : "Add Expense"}
                 </button>
@@ -449,7 +449,7 @@ export default function ExpensesPage() {
             </div>
             
             <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
+              <table className="ledger-table min-w-full text-sm">
                 <thead>
                   <tr className="bg-paper border-b border-rule">
                     <th className="px-4 py-3 text-left font-semibold text-ink">Date</th>
@@ -464,17 +464,17 @@ export default function ExpensesPage() {
                 <tbody>
                   {allExpenses.map((item) => (
                     <tr key={item.displayId} className="border-b border-rule hover:bg-paper transition-colors">
-                      <td className="px-4 py-3 font-medium">{safeDisplay(item.date)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Date" className="px-4 py-3 font-medium">{safeDisplay(item.date)}</td>
+                      <td data-label="Category" className="px-4 py-3">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-mist text-forest">
                           {safeDisplay(item.category)}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-semibold text-danger">
-                        ${typeof item.amount === 'number' ? item.amount.toFixed(2) : safeDisplay(item.amount)}
+                      <td data-label="Amount" className="px-4 py-3 font-semibold text-danger">
+                        {typeof item.amount === 'number' ? dollars(item.amount) : safeDisplay(item.amount)}
                       </td>
-                      <td className="px-4 py-3 text-muted max-w-xs truncate">{safeDisplay(item.notes)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Notes" className="px-4 py-3 text-muted max-w-xs truncate">{safeDisplay(item.notes)}</td>
+                      <td data-label="Receipt" className="px-4 py-3">
                         {item.receiptUrl ? (
                           <a 
                             href={item.receiptUrl as string} 
@@ -488,20 +488,20 @@ export default function ExpensesPage() {
                           <span className="text-muted">-</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-muted">{safeDisplay(item.deal) || "-"}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Deal" className="px-4 py-3 text-muted">{safeDisplay(item.deal) || "-"}</td>
+                      <td data-label="Actions" className="px-4 py-3">
                         {item.type === 'expense' && (
                           <>
                             <button
                               onClick={() => openEditModal(item as Expense)}
-                              className="text-forest hover:text-forest font-medium mr-2"
+                              className="row-edit"
                             >
                               Edit
                             </button>
                             <button
                               onClick={() => handleDelete(item.id)}
- disabled={deletingId === item.id}
-                              className="text-danger hover:text-danger font-medium disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                              disabled={deletingId === item.id}
+                              className="row-delete"
                             >
                               {deletingId === item.id ? "Deleting..." : "Delete"}
                             </button>
@@ -510,7 +510,7 @@ export default function ExpensesPage() {
                         {item.type === 'mileage' && (
                           <button
                             onClick={() => openMileageEditModal()}
-                            className="text-forest hover:text-forest font-medium mr-2"
+                            className="row-edit"
                           >
                             Edit
                           </button>
@@ -536,9 +536,9 @@ export default function ExpensesPage() {
         </div>
         {/* Edit Expense Modal */}
         {editModalOpen && editingExpense && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="workspace-dialog p-8 w-full max-w-lg relative">
-              <button onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-3">
+            <div className="workspace-dialog w-full max-w-lg relative">
+              <button aria-label="Close editor" onClick={closeEditModal} className="absolute top-4 right-4 text-muted hover:text-ink text-2xl">&times;</button>
               <h3 className="text-2xl font-bold mb-4">Edit Expense</h3>
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div>
@@ -566,9 +566,9 @@ export default function ExpensesPage() {
                   <label className="block text-sm font-semibold text-ink mb-2">Deal</label>
                   <DealPicker uid={user.uid} label={editForm.deal||""} id={editForm.dealId} onSelect={(deal,dealId)=>setEditForm(f=>({...f,deal,dealId}))}/>
                 </div>
-                <div className="flex justify-end gap-2 mt-6">
-                  <button type="button" onClick={closeEditModal} className="px-6 py-2 rounded-lg bg-paper text-ink font-semibold">Cancel</button>
-                  <button type="submit" disabled={editLoading} className="px-6 py-2 rounded-lg bg-forest text-white font-semibold shadow hover:bg-forest disabled:opacity-60">
+                <div className="dialog-actions">
+                  <button type="button" onClick={closeEditModal} className="secondary">Cancel</button>
+                  <button type="submit" disabled={editLoading} className="action small">
                     {editLoading ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>
