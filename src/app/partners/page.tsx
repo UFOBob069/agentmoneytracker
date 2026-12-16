@@ -1,4 +1,5 @@
 import ScrollSections from "../../components/ScrollSections";
+import { companyName } from "@/lib/company";
 import StoryCover from "../../components/StoryCover";
 import feed from "../home-feed.module.css";
 import PartnerDesk from "./PartnerDesk";
@@ -55,8 +56,13 @@ export default function Partners() {
         <PartnerDesk />
         <p className={styles.feedback}><strong>Have a product idea?</strong> Circle members get priority review. Send suggestions directly from your partner desk.</p>
       </section>
-      <details className={styles.terms}>
-        <summary>Referral and payout terms</summary>
+      <section id="referral-terms" className={styles.terms}>
+        <h2>Referral and payout terms</h2>
+        <p>
+          {companyName} (“we”) owns Agent Money Tracker and runs Closing Circle.
+          See our{" "}
+          <a href="/terms">terms of use</a> and <a href="/privacy">privacy notice</a>.
+        </p>
         <p>
           The first valid partner link used in the same browser is remembered
           for 90 days. Attribution locks when a new subscriber opens checkout.
@@ -74,7 +80,7 @@ export default function Partners() {
           When sharing, tell agents you may earn a commission. Please share with
           people who would welcome your recommendation.
         </p>
-      </details>
+      </section>
     </ScrollSections>
   );
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { ownershipNotice } from "./company";
 import { site, type Contact, type Kind, type Preview } from "./outreach";
 
 export class InviteError extends Error {}
@@ -56,6 +57,7 @@ export function invitation(contact: Contact & { token: string }, kind: Kind) {
       : "Open your offer and confirm the discount at Stripe Checkout\n" + link,
     terms,
     "David\nAgent Money Tracker",
+    ownershipNotice,
     address,
     "Unsubscribe from invitations\n" + unsubscribe,
   ]
@@ -102,6 +104,8 @@ export function invitation(contact: Contact & { token: string }, kind: Kind) {
       ) +
       "</p>",
     "<p>David<br>Agent Money Tracker</p><small>" +
+      escape(ownershipNotice) +
+      "<br>" +
       escape(address) +
       '<br><a href="' +
       unsubscribe +

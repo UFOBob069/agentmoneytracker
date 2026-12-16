@@ -27,6 +27,21 @@ function load(file, dependencies = {}) {
 const ledger = load("src/lib/ledger.ts");
 const { percentageClosing } = load("src/lib/commission.ts");
 const offer = load("src/lib/offer.ts");
+const company = load("src/lib/company.ts");
+test("the terms and privacy notice identify Eagan Digital LLC as owner and operator", () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  assert.equal(company.companyName, "Eagan Digital LLC");
+  for (const route of ["privacy", "terms"]) {
+    const page = load("src/app/" + route + "/page.tsx", {
+      "@/lib/company": company,
+      "next/link": { default: "a" },
+    }).default;
+    const html = renderToStaticMarkup(page());
+    assert.ok(html.includes("Agent Money Tracker is owned and operated by Eagan Digital LLC."));
+    assert.ok(html.includes("mailto:support@agentmoneytracker.com"));
+  }
+});
+
 test("statement and cap-crossing example match to the cent", () => {
   const deal = {
     price: 400000,
@@ -179,6 +194,7 @@ function fixture() {
     "./stripe": { stripe },
   });
   const deps = {
+    "@/lib/company": company,
     "@/lib/closingCircle": circle,
     "@/lib/partnerStatement": statement,
     "../../../../lib/firebaseAdmin": { adminDb: db },
@@ -266,6 +282,7 @@ test("Closing Circle reserves links before claim and retains first lifetime attr
   };
   assert.equal((await checkout(req)).status, 200);
   assert.equal(sessions.get("cs0").subscription_data.trial_period_days, 60);
+  assert.equal(sessions.get("cs0").custom_text.submit.message, company.ownershipNotice);
   assert.equal(
     sessions.get("cs0").subscription_data.metadata.partnerCode,
     code,
@@ -877,7 +894,7 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
   try {
     const circle = deps["@/lib/closingCircle"];
     const outreach = load("src/lib/outreach.ts");
-    const mail = load("src/lib/invitation.ts", {"server-only":{}, "./outreach":outreach});
+    const mail = load("src/lib/invitation.ts", {"server-only":{}, "./outreach":outreach, "./company":company});
     const sent = [];
     const api = load("src/lib/outreachStore.ts", {
       "server-only": {}, "./closingCircle":circle, "./firebaseAdmin":deps["../../../../lib/firebaseAdmin"],
@@ -906,6 +923,8 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     const {preview} = await api.view(id,"circle");
     assert.equal(preview.link, outreach.site+"/r/"+await circle.enroll("alex@example.test"));
     assert.ok(preview.html.includes("mailto:"));
+    assert.ok(preview.html.includes(company.ownershipNotice));
+    assert.ok(preview.text.includes(company.ownershipNotice));
     assert.ok(preview.html.includes(encodeURIComponent(preview.share)));
     assert.ok(!preview.html.includes("<img"));
     assert.ok(!preview.text.includes("PRIVATE"));
@@ -958,6 +977,8 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     await api.prepare(id,"promo",30);
     assert.equal(codes.length,1);
     const promo = await api.view(id,"promo");
+    assert.ok(promo.preview.html.includes(company.ownershipNotice));
+    assert.ok(promo.preview.text.includes(company.ownershipNotice));
     assert.equal(promo.preview.link,outreach.site+"/signup?plan=monthly#promo="+codes[0].code);
     assert.match(codes[0].code,outreach.promoPattern);
     const checkout = load("src/app/api/stripe/create-checkout-session/route.ts",deps).POST;

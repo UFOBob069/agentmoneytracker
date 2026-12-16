@@ -1,8 +1,9 @@
 import { contacts } from "@/lib/outreachStore";
+import { ownershipNotice } from "@/lib/company";
 
 function page(content: string, status = 200) {
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Money Tracker</title><body style="font:18px system-ui;color:#153f31;margin:10% auto;max-width:32rem;padding:20px"><strong>Agent Money Tracker</strong>${content}</body></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent Money Tracker</title><body style="font:18px system-ui;color:#153f31;margin:10% auto;max-width:32rem;padding:20px"><strong>Agent Money Tracker</strong>${content}<footer><p><small>${ownershipNotice} <a href="/privacy">Privacy notice</a></small></p></footer></body></html>`,
     {
       status,
       headers: {

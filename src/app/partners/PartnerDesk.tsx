@@ -11,6 +11,7 @@ import {
   type User,
 } from "firebase/auth";
 import { auth } from "@/firebase";
+import { companyName } from "@/lib/company";
 import PayoutDesk from "./PayoutDesk";
 
 type Account = {
@@ -106,6 +107,12 @@ export default function PartnerDesk() {
       <h2>
         {account.code ? "Your partner desk" : "Get your Closing Circle link"}
       </h2>
+      {!loading && !account.code && (
+        <p>
+          By joining, you agree to {companyName}’s{" "}
+          <a href="#referral-terms">referral and payout terms</a>.
+        </p>
+      )}
       {loading ? (
         <p role="status">Checking your account…</p>
       ) : !user ? (

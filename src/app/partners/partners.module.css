@@ -68,8 +68,7 @@
 .desk details {
   margin-top: 14px;
 }
-.desk summary,
-.terms summary {
+.desk summary {
   cursor: pointer;
   font-weight: 650;
 }
@@ -84,7 +83,10 @@
 }
 .terms {
   padding: 24px 0;
+  scroll-margin-top: 90px;
 }
+.terms h2 { font-size: 1.25rem; font-weight: 700; }
+.terms a { text-decoration: underline; }
 .terms p {
   max-width: 820px;
 }

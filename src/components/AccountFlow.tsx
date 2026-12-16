@@ -19,6 +19,7 @@ import { auth } from "../lib/firebaseAuth";
 import { useSubscription } from "../hooks/useSubscription";
 import { plans, returnPath, track, type Plan } from "../lib/offer";
 import { promoPattern } from "../lib/outreach";
+import { companyName } from "../lib/company";
 import { reportMetaCheckout } from "../lib/adsConversions";
 const authFailures: Record<string, { reason: string; message: string }> = {
   "auth/popup-blocked": { reason: "popup_blocked", message: "Your browser blocked the Google window. Allow pop-ups for this site, or continue with email." },
@@ -393,7 +394,9 @@ export default function AccountFlow({
         )}
         {signup && (
           <p className={styles.legal}>
-            <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
+            By signing up, you agree to {companyName}’s{" "}
+            <a href="/terms">Terms of use</a>. See our{" "}
+            <a href="/privacy">Privacy notice</a>.
           </p>
         )}
       </div>

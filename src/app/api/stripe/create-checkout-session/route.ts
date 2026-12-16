@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkoutReferral } from "@/lib/closingCircle";
+import { ownershipNotice } from "@/lib/company";
 import { createHash, randomUUID } from "node:crypto";
 import { adminDb } from "../../../../lib/firebaseAdmin";
 import { stripe, STRIPE_CONFIG } from "../../../../lib/stripe";
@@ -149,6 +150,7 @@ export async function POST(request: NextRequest) {
       {
         customer,
         mode: "subscription",
+        custom_text: { submit: { message: ownershipNotice } },
         payment_method_collection: "always",
         line_items: [{ price, quantity: 1 }],
         success_url: success,
