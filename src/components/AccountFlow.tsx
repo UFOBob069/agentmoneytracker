@@ -18,6 +18,7 @@ import {
 import { auth } from "../lib/firebaseAuth";
 import { useSubscription } from "../hooks/useSubscription";
 import { plans, returnPath, track, type Plan } from "../lib/offer";
+import { promoPattern } from "../lib/outreach";
 import { reportMetaCheckout } from "../lib/adsConversions";
 const authFailures: Record<string, { reason: string; message: string }> = {
   "auth/popup-blocked": { reason: "popup_blocked", message: "Your browser blocked the Google window. Allow pop-ups for this site, or continue with email." },
@@ -43,6 +44,7 @@ export default function AccountFlow({
   preconnect("https://apis.google.com");
   preconnect("https://www.googleapis.com", { crossOrigin: "anonymous" });
   const [bonus, setBonus] = useState(partnerOffer);
+  const [promo, setPromo] = useState("");
   const trialDays = bonus ? 60 : 30;
   const [plan, setPlan] = useState<Plan>("monthly"),
     [next, setNext] = useState("/dashboard"),
@@ -57,6 +59,8 @@ export default function AccountFlow({
   const [emailOpen, setEmailOpen] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(location.search);
+    const code = new URLSearchParams(location.hash.slice(1)).get("promo");
+    setPromo(code && promoPattern.test(code) ? code : "");
     setPlan(q.get("plan") === "yearly" ? "yearly" : "monthly");
     setNext(returnPath(q.get("next")));
     setReady(true);
@@ -139,6 +143,7 @@ export default function AccountFlow({
         },
         body: JSON.stringify({
           planType: plan,
+          promotionCode: promo || undefined,
           expectBonus: bonus,
           next,
           visitor,
@@ -207,7 +212,7 @@ export default function AccountFlow({
   const signinLink = cardFree ? "/signin?next=" + encodeURIComponent(next) :
     "/signin?next=" +
     encodeURIComponent(
-      "/signup?plan=" + plan + "&next=" + encodeURIComponent(next),
+      "/signup?plan=" + plan + "&next=" + encodeURIComponent(next) + (promo ? "#promo=" + promo : ""),
     );
   return (
     <main className={signup ? styles.layout : "auth-panel"}>
@@ -240,6 +245,17 @@ export default function AccountFlow({
               </aside>
             )}
 
+            {promo && <aside className={styles.referralOffer}>
+              <Gift size={22} aria-hidden="true" />
+              <div><strong>Promo code {promo}</strong>
+                <p>Confirm your discount at Stripe Checkout. Regular prices are shown below.</p>
+                <button type="button" disabled={busy} className="underline" onClick={() => {
+                  history.replaceState(history.state, "", location.pathname + location.search);
+                  setPromo("");
+                  setError("");
+                }}>Remove code</button>
+              </div>
+            </aside>}
             <p className={styles.price}>
               <strong>$0 today.</strong> Card required. After {trialDays} days,{" "}
               {offer.price}/{offer.period}. Cancel anytime.

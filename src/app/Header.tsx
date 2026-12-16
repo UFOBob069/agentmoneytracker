@@ -10,6 +10,7 @@ import { useSubscription } from "../hooks/useSubscription";
 export default function Header({ children }: { children: React.ReactNode }) {
   const { user, active, subscription, loading, error } = useSubscription();
   const [open, setOpen] = useState(false);
+  const [operator, setOperator] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const path = usePathname();
@@ -106,6 +107,17 @@ export default function Header({ children }: { children: React.ReactNode }) {
           </nav>
           {user && (
             <details key={path} className="account-menu"
+              onToggle={async event => {
+                if (!event.currentTarget.open || !user.emailVerified || operator === user.uid) return;
+                try {
+                  const response = await fetch("/api/admin/contacts", {
+                    method: "POST",
+                    headers: { Authorization: "Bearer " + await user.getIdToken(), "Content-Type": "application/json" },
+                    body: JSON.stringify({action:"access"}),
+                  });
+                  if (response.ok) setOperator(user.uid);
+                } catch { /* The account menu works offline. */ }
+              }}
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
               }}
@@ -121,6 +133,7 @@ export default function Header({ children }: { children: React.ReactNode }) {
                 <small>Signed in as</small>
                 <strong>{user.email || identity}</strong>
                 <Link href="/settings">Account settings</Link>
+                {operator === user.uid && <Link href="/admin">Agent CRM</Link>}
                 <button
                   onClick={async () => {
                     setSignOutError("");

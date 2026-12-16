@@ -12,6 +12,7 @@ export function returnPath(value: string | null) {
   )
     return "/dashboard";
   const allowed = [
+    "/admin",
     "/dashboard",
     "/deals",
     "/expenses",

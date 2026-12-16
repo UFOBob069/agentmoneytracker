@@ -6,6 +6,7 @@ export function middleware() {
 }
 export const config = {
   matcher: [
+    "/admin/:path*",
     "/dashboard/:path*",
     "/deals/:path*",
     "/expenses/:path*",

@@ -12,6 +12,10 @@ export const payments = circle.collection("payouts");
 export const validCode = (code?: string | null) =>
   !!code && /^[a-f0-9]{16}$/.test(code);
 export const normalEmail = (email: string) => email.trim().toLowerCase();
+export function isOperator(user: {email?: string; email_verified?: boolean} | null) {
+  return !!user?.email_verified && !!user.email &&
+    normalEmail(user.email) === normalEmail(process.env.CIRCLE_OPERATOR_EMAIL || "david.eagan@gmail.com");
+}
 const emailKey = (email: string) =>
   createHash("sha256").update(normalEmail(email)).digest("hex");
 

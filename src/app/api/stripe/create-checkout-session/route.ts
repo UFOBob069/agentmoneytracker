@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       { error: "Please sign in again." },
       { status: 401 },
     );
-  const { planType, next, visitor, couponCode, expectBonus } =
+  const { planType, next, visitor, promotionCode, expectBonus } =
     await request.json();
   if (!["monthly", "yearly"].includes(planType))
     return NextResponse.json(
@@ -97,6 +97,17 @@ export async function POST(request: NextRequest) {
     if (expectBonus && !referral.bonus)
       return NextResponse.json({ bonusUnavailable: true }, { status: 409 });
     const trialDays = referral.bonus ? 60 : 30;
+    let promotionId = "";
+    if (promotionCode) {
+      const code = typeof promotionCode === "string" ? promotionCode : "";
+      const promo = /^AMT[A-F0-9]{14}$/.test(code)
+        ? (await client.promotionCodes.list({code, active:true, limit:1})).data[0]
+        : null;
+      if (!promo || promo.metadata?.amtInvite !== code || promo.times_redeemed ||
+        (promo.expires_at && promo.expires_at * 1000 <= Date.now()))
+        return NextResponse.json({error:"This offer is unavailable. Check the code or remove it to continue at regular pricing."}, { status:400 });
+      promotionId = promo.id;
+    }
     const metadata = {
       partnerCode: referral.code,
       trialDays: String(trialDays),
@@ -128,7 +139,8 @@ export async function POST(request: NextRequest) {
         (old.metadata?.trialDays || "30") === String(trialDays) &&
         old.success_url === success &&
         old.url &&
-        (old.metadata?.couponCode || "") === (couponCode || "")
+        !old.metadata?.couponCode &&
+        (old.metadata?.promotionId || "") === promotionId
       )
         return checkoutResponse(old);
       if (old.status === "open") await client.checkout.sessions.expire(old.id);
@@ -145,12 +157,12 @@ export async function POST(request: NextRequest) {
           "/signup?canceled=1&plan=" +
           planType +
           "&next=" +
-          encodeURIComponent(destination),
-        ...(couponCode
-          ? { discounts: [{ coupon: couponCode }] }
+          encodeURIComponent(destination) + (promotionId ? "#promo=" + promotionCode : ""),
+        ...(promotionId
+          ? { discounts: [{ promotion_code: promotionId }] }
           : { allow_promotion_codes: true }),
         subscription_data: { trial_period_days: trialDays, metadata },
-        metadata: { ...metadata, couponCode: couponCode || "" },
+        metadata: { ...metadata, promotionId },
       },
       { idempotencyKey: owner },
     );

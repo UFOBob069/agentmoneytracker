@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { billingIdentity } from "@/lib/billingIdentity";
+import { isOperator } from "@/lib/closingCircle";
+import { InviteError, missingMail } from "@/lib/invitation";
+import {
+  listContacts,
+  prepare,
+  refresh,
+  save,
+  send,
+  stripeMode,
+  view,
+} from "@/lib/outreachStore";
+
+function json(data: object, status = 200) {
+  return NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function POST(request: Request) {
+  if (!isOperator(await billingIdentity(request)))
+    return json({ error: "Verified operator account required." }, 403);
+  try {
+    const body = await request.json();
+    const { action, kind } = body;
+    if (action === "access") return json({ ok: true });
+    if (action === "list")
+      return json({
+        contacts: await listContacts(),
+        settings: { missing: missingMail(), stripe: stripeMode() },
+      });
+    if (kind !== "circle" && kind !== "promo")
+      return json({ error: "Choose an invitation." }, 400);
+    const id = action === "save" ? await save(body.details, body.id) : body.id;
+    if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id))
+      return json({ error: "Choose a contact." }, 400);
+    if (action === "prepare") await prepare(id, kind, body.percent);
+    else if (action === "send") await send(id, kind, body.digest);
+    else if (action === "refresh") await refresh(id, kind);
+    else if (action !== "view" && action !== "save")
+      return json({ error: "Unknown request." }, 400);
+    return json(await view(id, kind));
+  } catch (error) {
+    if (error instanceof InviteError)
+      return json({ error: error.message }, 400);
+    return json(
+      {
+        error:
+          "Could not complete the request. Refresh and check the contact before retrying.",
+      },
+      503,
+    );
+  }
+}
