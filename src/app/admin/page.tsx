@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import {
@@ -18,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
+import { continueWithGoogle, signInFailure } from "@/lib/signIn";
 import {
   discounts,
   unavailable,
@@ -52,6 +54,8 @@ const defaultKind = (c: Contact) =>
     ? "promo"
     : "circle";
 
+class AccessDenied extends Error {}
+
 async function request(user: User, body: object) {
   const res = await fetch("/api/admin/contacts", {
     method: "POST",
@@ -62,8 +66,60 @@ async function request(user: User, body: object) {
     body: JSON.stringify(body),
   });
   const result = await res.json();
+  if (res.status === 403) throw new AccessDenied(result.error);
   if (!res.ok) throw Error(result.error || "Could not load contacts.");
   return result;
+}
+
+function AdminSignIn({ current }: { current?: User }) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  async function chooseAccount() {
+    setPending(true);
+    setMessage("");
+    try {
+      // Opening or dismissing the chooser leaves the current session intact.
+      const result = await continueWithGoogle(true);
+      if (result.user.uid === current?.uid) location.reload();
+    } catch (error) {
+      setMessage(signInFailure(error, "google").message);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      {current && (
+        <p>
+          Signed in as <strong>{current.email}</strong>. We couldn’t verify
+          admin access for this account.
+        </p>
+      )}
+      <p>
+        Choose the Google account you use to administer Agent Money Tracker.
+      </p>
+      <button className="secondary" disabled={pending} onClick={chooseAccount}>
+        <Image src="/google-g.svg" alt="" width={20} height={20} />
+        {pending
+          ? "Opening Google…"
+          : current
+            ? "Switch Google account"
+            : "Continue with Google"}
+      </button>
+      {message && (
+        <p role="alert" className={s.alert}>
+          {message}
+        </p>
+      )}
+      {!current && (
+        <p>
+          <Link className="text-action" href="/signin?next=/admin">
+            Sign in with an Agent Money Tracker password
+          </Link>
+        </p>
+      )}
+    </>
+  );
 }
 export default function Admin() {
   const { user, loading } = useSubscription();
@@ -74,13 +130,7 @@ export default function Admin() {
       ) : (
         <div className={s.panel}>
           <h1>Agent CRM</h1>
-          {loading ? (
-            <p>Checking access…</p>
-          ) : (
-            <Link className="action small" href="/signin?next=/admin">
-              Sign in as an admin
-            </Link>
-          )}
+          {loading ? <p>Checking access…</p> : <AdminSignIn />}
         </div>
       )}
     </main>
@@ -88,6 +138,7 @@ export default function Admin() {
 }
 
 function Desk({ user }: { user: User }) {
+  const [denied, setDenied] = useState(false);
   const [settings, setSettings] = useState<Settings>();
   const [rows, setRows] = useState<Contact[]>([]);
   const [search, setSearch] = useState("");
@@ -111,7 +162,9 @@ function Desk({ user }: { user: User }) {
         setEditing(!data.contacts.length);
       })
       .catch((e) => {
-        if (current) setError(e.message);
+        if (!current) return;
+        if (e instanceof AccessDenied) setDenied(true);
+        else setError(e.message);
       });
     return () => {
       current = false;
@@ -186,7 +239,11 @@ function Desk({ user }: { user: User }) {
     return (
       <div className={s.panel}>
         <h1>Agent CRM</h1>
-        <p role="status">{error || "Checking admin access…"}</p>
+        {denied ? (
+          <AdminSignIn current={user} />
+        ) : (
+          <p role="status">{error || "Checking admin access…"}</p>
+        )}
         {error && (
           <button className="secondary" onClick={() => location.reload()}>
             Try again

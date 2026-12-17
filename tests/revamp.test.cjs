@@ -28,6 +28,33 @@ const ledger = load("src/lib/ledger.ts");
 const { percentageClosing } = load("src/lib/commission.ts");
 const offer = load("src/lib/offer.ts");
 const company = load("src/lib/company.ts");
+test("sign-in gives Google guidance without disclosing account details and supports switching", async () => {
+  const providers = [];
+  class GoogleProvider {
+    setCustomParameters(options) { this.options = options; }
+  }
+  const { signInFailure, continueWithGoogle } = load("src/lib/signIn.ts", {
+    "firebase/auth": {
+      GoogleAuthProvider: GoogleProvider,
+      signInWithPopup: async (_, provider) => providers.push(provider),
+    },
+    "./firebaseAuth": { auth: {} },
+  });
+  const password = signInFailure({code:"auth/invalid-credential"}, "email");
+  assert.match(password.message, /Continue with Google/);
+  assert.match(password.message, /Forgot password/);
+  for (const code of ["auth/user-not-found", "auth/wrong-password", "auth/invalid-login-credentials"]) {
+    assert.deepEqual(signInFailure({code}, "email"), password);
+  }
+  assert.equal(signInFailure({code:"auth/too-many-requests"}, "email").reason, "rate_limited");
+  assert.equal(signInFailure({code:"auth/popup-blocked"}, "google").reason, "popup_blocked");
+  assert.equal(signInFailure({code:"auth/invalid-credential"}, "google").message.includes("password"), false);
+  assert.equal(offer.returnPath("/admin"), "/admin");
+  await continueWithGoogle(true);
+  await continueWithGoogle();
+  assert.deepEqual(providers[0].options, {prompt:"select_account"});
+  assert.equal(providers[1].options, undefined);
+});
 test("the terms and privacy notice identify Eagan Digital LLC as owner and operator", () => {
   const { renderToStaticMarkup } = require("react-dom/server");
   assert.equal(company.companyName, "Eagan Digital LLC");

@@ -7,28 +7,19 @@ import { useEffect, useState } from "react";
 import { preconnect } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getAdditionalUserInfo,
   type User,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
 } from "firebase/auth";
+import { continueWithGoogle, signInFailure } from "../lib/signIn";
 import { auth } from "../lib/firebaseAuth";
 import { useSubscription } from "../hooks/useSubscription";
 import { plans, returnPath, track, type Plan } from "../lib/offer";
 import { promoPattern } from "../lib/outreach";
 import { companyName } from "../lib/company";
 import { reportMetaCheckout } from "../lib/adsConversions";
-const authFailures: Record<string, { reason: string; message: string }> = {
-  "auth/popup-blocked": { reason: "popup_blocked", message: "Your browser blocked the Google window. Allow pop-ups for this site, or continue with email." },
-  "auth/popup-closed-by-user": { reason: "popup_closed", message: "The Google window closed before sign-in finished. Try again or continue with email." },
-  "auth/network-request-failed": { reason: "network_error", message: "Google or the sign-in service could not be reached. Check your connection and try again." },
-  "auth/unauthorized-domain": { reason: "unauthorized_domain", message: "Google sign-in is unavailable on this domain. You can continue with email." },
-  "auth/email-already-in-use": { reason: "existing_account", message: "This email already has an account. Sign in below to continue." },
-  "auth/weak-password": { reason: "weak_password", message: "Choose a password with at least six characters." },
-};
 
 export default function AccountFlow({
   signup = false,
@@ -73,7 +64,8 @@ export default function AccountFlow({
     }
   }, []);
   useEffect(() => {
-    if (ready && user && !loading && !accessError && (!signup || active || cardFree))
+    if (ready && user && ((!signup && next === "/admin") ||
+      (!loading && !accessError && (!signup || active || cardFree))))
       router.replace(next);
   }, [ready, user, loading, signup, active, cardFree, next, router, accessError]);
   async function authenticate(google: boolean) {
@@ -89,10 +81,10 @@ export default function AccountFlow({
     if (signup) track("signup_attempt", { method, plan: signupPlan });
     try {
       const result = google
-        ? await signInWithPopup(auth, new GoogleAuthProvider())
+        ? await continueWithGoogle(next === "/admin")
         : signup
           ? await createUserWithEmailAndPassword(auth, email, password)
-          : await signInWithEmailAndPassword(auth, email, password);
+          : await signInWithEmailAndPassword(auth, email.trim(), password);
       setGooglePending(false);
       const newAccount = getAdditionalUserInfo(result)?.isNewUser === true;
       if (signup) track("signup_auth_success", {
@@ -109,11 +101,7 @@ export default function AccountFlow({
       }
       if (signup && !cardFree) await checkout(result.user);
     } catch (err) {
-      const code = (err as { code?: string }).code;
-      const failure = authFailures[code ?? ""] ?? {
-        reason: "auth_error",
-        message: "We couldn’t complete sign-in. Check your details and try again.",
-      };
+      const failure = signInFailure(err, method, signup);
       if (signup) track("signup_error", {
         method, plan: signupPlan, reason: failure.reason, elapsed_ms: Math.round(performance.now() - startedAt),
       });
@@ -220,7 +208,7 @@ export default function AccountFlow({
       <div className={signup ? "auth-panel " + styles.formPanel : undefined}>
         {!signup && <p className="eyebrow">Agent Money Tracker</p>}
         <h1>
-          {cardFree ? "Save your first closing free" : signup ? `Start your ${trialDays}-day trial` : "Welcome back."}
+          {cardFree ? "Save your first closing free" : signup ? `Start your ${trialDays}-day trial` : next === "/admin" ? "Sign in to Agent CRM" : "Welcome back."}
         </h1>
         {cardFree && (
           <p className={styles.lead}>
@@ -272,6 +260,9 @@ export default function AccountFlow({
             {auth.config.authDomain && ["handler.js", "iframe.js"].map(file => (
               <link key={file} rel="prefetch" href={`https://${auth.config.authDomain}/__/auth/${file}`} />
             ))}
+            {!signup && next === "/admin" && (
+              <p>Choose your verified admin account in Google. The email form below is for accounts with a separate Agent Money Tracker password.</p>
+            )}
             <div className={styles.googleFrame}>{googleButton}</div>
             {googlePending && <p className={styles.googleStatus} role="status">Waiting for Google. Choose your account in the sign-in window to continue.</p>}
             {googleError && <p role="alert" className="error">{googleError}</p>}
@@ -329,12 +320,13 @@ export default function AccountFlow({
                 className="text-action"
                 onClick={async () => {
                   setError("");
+                  setGoogleError("");
                   if (!email)
                     return setMessage(
                       "Enter your email above to request a reset link.",
                     );
                   try {
-                    await sendPasswordResetEmail(auth, email);
+                    await sendPasswordResetEmail(auth, email.trim());
                     setMessage(
                       "If an account matches, check your inbox for a reset link.",
                     );
