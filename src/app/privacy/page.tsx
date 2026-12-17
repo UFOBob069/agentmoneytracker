@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { companyName, ownershipNotice } from "@/lib/company";
 export const metadata = {
   title: "Privacy notice | Agent Money Tracker",
   alternates: { canonical: "/privacy" },
@@ -8,6 +9,12 @@ export default function Page() {
     <main className="wrapper trust legal">
       <Link href="/">Agent Money Tracker</Link>
       <h1>Privacy notice</h1>
+      <p>Last updated <time dateTime="2026-12-16">December 16, 2026</time></p>
+      <p>
+        {ownershipNotice} In this notice, “we,” “us” and “our” mean{" "}
+        {companyName}, the company responsible for collecting and using
+        personal information through Agent Money Tracker and Closing Circle.
+      </p>
       <section>
         <h2>What you enter</h2>
         <p>
@@ -22,13 +29,29 @@ export default function Page() {
           Firebase provides sign-in, database storage and receipt storage.
           Vercel hosts the site. Mapbox receives addresses you enter for
           suggestions and directions. Stripe handles payment details, customer
-          records and subscription billing. Agent Money Tracker receives your
+          records and subscription billing. {companyName} receives your
           subscription status and billing identifiers.
         </p>
       </section>
       <section>
         <h2>Closing Circle referrals</h2>
         <p>A first-party cookie remembers a referral code for 90 days. We link eligible subscriptions to their referring partner to calculate commissions. Partners see their own balances. Your contact details and deal records stay private. We use a partner’s verified email to arrange payouts.</p>
+      </section>
+      <section>
+        <h2>Invitations and promotional offers</h2>
+        <p>
+          We may save your name, email address, brokerage, contact notes and
+          email preferences to manage invitations. We can reserve a personal
+          Closing Circle link for your email before you create an account.
+          We track whether an invitation was sent, a link was claimed or a
+          Stripe promotion code was redeemed.
+        </p>
+        <p>
+          We use Resend to send invitations. It receives your email address
+          and the message, including any personal link or code. You can use
+          the unsubscribe link in an invitation or contact us below. We keep
+          your email address and opt-out preference to prevent future invitations.
+        </p>
       </section>
       <section>
         <h2>Analytics and advertising</h2>
@@ -44,7 +67,7 @@ export default function Page() {
         <h2>Account and privacy requests</h2>
         <p>
           You can edit or delete individual ledger entries in your workspace.
-          Email support for account deletion, data access or other privacy
+          Email {companyName} for account deletion, data access or other privacy
           requests. Avoid including client financial records in support email.
         </p>
       </section>

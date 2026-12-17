@@ -27,6 +27,21 @@ function load(file, dependencies = {}) {
 const ledger = load("src/lib/ledger.ts");
 const { percentageClosing } = load("src/lib/commission.ts");
 const offer = load("src/lib/offer.ts");
+const company = load("src/lib/company.ts");
+test("the terms and privacy notice identify Eagan Digital LLC as owner and operator", () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  assert.equal(company.companyName, "Eagan Digital LLC");
+  for (const route of ["privacy", "terms"]) {
+    const page = load("src/app/" + route + "/page.tsx", {
+      "@/lib/company": company,
+      "next/link": { default: "a" },
+    }).default;
+    const html = renderToStaticMarkup(page());
+    assert.ok(html.includes("Agent Money Tracker is owned and operated by Eagan Digital LLC."));
+    assert.ok(html.includes("mailto:support@agentmoneytracker.com"));
+  }
+});
+
 test("statement and cap-crossing example match to the cent", () => {
   const deal = {
     price: 400000,
@@ -89,6 +104,7 @@ function fixture() {
     collection: (name) => db.collection(key + "/" + name),
     get: async () => ({
       exists: docs.has(key),
+      data: () => docs.get(key),
       get: (k) =>
         k.split(".").reduce((record, field) => record?.[field], docs.get(key)),
     }),
@@ -178,6 +194,7 @@ function fixture() {
     "./stripe": { stripe },
   });
   const deps = {
+    "@/lib/company": company,
     "@/lib/closingCircle": circle,
     "@/lib/partnerStatement": statement,
     "../../../../lib/firebaseAdmin": { adminDb: db },
@@ -265,6 +282,7 @@ test("Closing Circle reserves links before claim and retains first lifetime attr
   };
   assert.equal((await checkout(req)).status, 200);
   assert.equal(sessions.get("cs0").subscription_data.trial_period_days, 60);
+  assert.equal(sessions.get("cs0").custom_text.submit.message, company.ownershipNotice);
   assert.equal(
     sessions.get("cs0").subscription_data.metadata.partnerCode,
     code,
@@ -866,4 +884,124 @@ test("native calculator form submissions preserve grouped dollars and cents", ()
   const submitted = { ...calculatorDefaults, price: "1,525,000.75", fees: "1,250.50", cap: "" };
   assert.deepEqual(parseEstimate(submitted), { ...submitted, price: "1525000.75", fees: "1250.5" });
   assert.equal(parseEstimate({ ...submitted, price: "52,50" }), null);
+});
+
+test("CRM restricts access, reuses links, previews safely and sends once", async () => {
+  const { deps, docs, stripe, sessions } = fixture();
+  const env = process.env;
+  process.env = { ...env, CIRCLE_OPERATOR_EMAIL: "admin@example.test", RESEND_FROM:"owner@example.test",
+    RESEND_API_KEY:"fake", OUTREACH_POSTAL_ADDRESS:"Office" };
+  try {
+    const circle = deps["@/lib/closingCircle"];
+    const outreach = load("src/lib/outreach.ts");
+    const mail = load("src/lib/invitation.ts", {"server-only":{}, "./outreach":outreach, "./company":company});
+    const sent = [];
+    const api = load("src/lib/outreachStore.ts", {
+      "server-only": {}, "./closingCircle":circle, "./firebaseAdmin":deps["../../../../lib/firebaseAdmin"],
+      "./outreach":outreach, "./invitation":{ ...mail, deliver:async ({payload})=>{sent.push(payload);return "sent1";} },
+      "./stripe":{stripe,STRIPE_CONFIG:{PRODUCT_ID:"prod_test"}},
+    });
+    let identity = null;
+    const handler = load("src/app/api/admin/contacts/route.ts",{
+      "@/lib/closingCircle":circle, "@/lib/invitation":mail, "@/lib/outreachStore":api,
+      "@/lib/billingIdentity":{billingIdentity:async()=>identity},
+    }).POST;
+    const access = async ()=>(await handler({json:async()=>({action:"access"})})).status;
+    assert.equal(await access(),403);
+    identity = {email:"admin@example.test",email_verified:false};
+    assert.equal(await access(),403);
+    identity = {email:"other@example.test",email_verified:true};
+    assert.equal(await access(),403);
+    identity = {email:"ADMIN@example.test",email_verified:true};
+    assert.equal(await access(),200);
+
+    const contact = {email:" Alex@EXAMPLE.test ",name:"Alex Lake",brokerage:"Sunrise",
+      intro:"<img src=x> Nice to meet you.",notes:"PRIVATE",permission:false};
+    const id = await api.save(contact);
+    await assert.rejects(api.save({...contact,email:"alex@example.test"}), /already saved/);
+    await api.prepare(id,"circle");
+    const {preview} = await api.view(id,"circle");
+    assert.equal(preview.link, outreach.site+"/r/"+await circle.enroll("alex@example.test"));
+    assert.ok(preview.html.includes("mailto:"));
+    assert.ok(preview.html.includes(company.ownershipNotice));
+    assert.ok(preview.text.includes(company.ownershipNotice));
+    assert.ok(preview.html.includes(encodeURIComponent(preview.share)));
+    assert.ok(!preview.html.includes("<img"));
+    assert.ok(!preview.text.includes("PRIVATE"));
+    assert.ok(!preview.share.includes("unsubscribe"));
+    await assert.rejects(api.send(id,"circle",preview.digest),/permission/);
+    await api.save({...contact,permission:true,intro:"Hello again!"},id);
+    await assert.rejects(api.send(id,"circle",preview.digest),/preview changed/);
+    const current = await api.view(id,"circle");
+    const originalFetch = global.fetch;
+    const calls = [];
+    try {
+      global.fetch = async (url, options) => {
+        calls.push({url, options});
+        return Response.json({ id: "mock-resend-id" });
+      };
+      const message = mail.invitation(docs.get("privatePrograms/closingCircle/contacts/"+id), "circle");
+      assert.equal(await mail.deliver(message), "mock-resend-id");
+      await mail.deliver(message);
+      assert.equal(calls[0].url, "https://api.resend.com/emails");
+      assert.equal(calls[0].options.headers["Idempotency-Key"], "amt-invite-"+current.preview.digest);
+      assert.equal(calls[0].options.headers["Idempotency-Key"], calls[1].options.headers["Idempotency-Key"]);
+      assert.equal(JSON.parse(calls[0].options.body).html, current.preview.html);
+    } finally { global.fetch = originalFetch; }
+    await api.send(id,"circle",current.preview.digest);
+    await assert.rejects(api.send(id,"circle",current.preview.digest),/already sent/);
+    assert.equal(sent.length,1);
+    assert.deepEqual(sent[0].to,["alex@example.test"]);
+    assert.ok(sent[0].headers["List-Unsubscribe"].includes("/unsubscribe?key="));
+
+    const codes = [];
+    stripe.coupons = {create:async params=>{
+      assert.deepEqual(params.applies_to.products,["prod_test"]);
+      assert.equal(params.duration,"once");
+      assert.equal(params.percent_off,30);
+      return {id:"coupon1"};
+    }};
+    stripe.promotionCodes = {
+      list:async ({code})=>({data:codes.filter(x=>x.code===code)}),
+      create:async params=>{
+        assert.equal(params.max_redemptions,1);
+        assert.equal(params.coupon,"coupon1");
+        assert.ok(params.expires_at > Date.now()/1000);
+        codes.push({...params,id:"promo1",times_redeemed:0,active:true});
+        return codes[0];
+      },
+      retrieve:async()=>codes[0],
+    };
+    await assert.rejects(api.prepare(id,"promo",100),/discount/);
+    await api.prepare(id,"promo",30);
+    await api.prepare(id,"promo",30);
+    assert.equal(codes.length,1);
+    const promo = await api.view(id,"promo");
+    assert.ok(promo.preview.html.includes(company.ownershipNotice));
+    assert.ok(promo.preview.text.includes(company.ownershipNotice));
+    assert.equal(promo.preview.link,outreach.site+"/signup?plan=monthly#promo="+codes[0].code);
+    assert.match(codes[0].code,outreach.promoPattern);
+    const checkout = load("src/app/api/stripe/create-checkout-session/route.ts",deps).POST;
+    const start = promotionCode=>checkout({
+      cookies:{get:()=>undefined},headers:new Headers(),nextUrl:new URL(outreach.site),
+      json:async()=>({planType:"monthly",promotionCode,couponCode:"untrusted-raw-coupon"}),
+    });
+    assert.equal((await start()).status,200);
+    assert.ok(!sessions.get("cs0").discounts);
+    assert.equal((await start(codes[0].code)).status,200);
+    assert.equal(sessions.get("cs0").status,"expired");
+    assert.deepEqual(sessions.get("cs1").discounts,[{promotion_code:"promo1"}]);
+    assert.ok(sessions.get("cs1").cancel_url.endsWith("#promo="+codes[0].code));
+    codes[0].times_redeemed = 1;
+    assert.equal((await start(codes[0].code)).status,400);
+    assert.equal(sessions.size,2);
+    await api.refresh(id,"promo");
+    assert.equal((await api.view(id,"promo")).contact.promo.converted,true);
+    const ref = docs.get("privatePrograms/closingCircle/contacts/"+id);
+    ref.optedOut = true;
+    await api.save({...contact,permission:true},id);
+    await assert.rejects(api.send(id,"circle",current.preview.digest),/unsubscribed/);
+    assert.equal((await api.view(id,"circle")).preview,null);
+    assert.equal(sent.length,1);
+  } finally { process.env = env; }
 });

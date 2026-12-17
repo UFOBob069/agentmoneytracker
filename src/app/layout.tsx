@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { companyName, ownershipNotice } from "@/lib/company";
 
 import "./globals.css";
 import Funnel from "../components/Funnel";
@@ -9,6 +10,7 @@ import Analytics from "../components/Analytics";
 import { SubscriptionProvider } from "../hooks/useSubscription";
 
 export const metadata: Metadata = {
+  publisher: companyName,
   title: "Agent Money Tracker - Real Estate Commission & Expense Tracking",
   description:
     "Calculate real estate commission after your brokerage split, cap and fees. Track closings, MLS dues, mileage and expenses in one workspace for real estate agents.",
@@ -33,13 +35,14 @@ export default function RootLayout({
           </Header>
         </SubscriptionProvider>
         <footer className="wrapper foot">
-          <span>Agent Money Tracker</span>
+          <span>© {new Date().getFullYear()} {companyName}</span>
           <Link href="/pricing">Pricing & teams</Link>
           <Link href="/partners">Closing Circle partners</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/#faq">FAQ</Link>
           <a href="mailto:support@agentmoneytracker.com">Contact support ↗</a>
+          <span className="basis-full text-[var(--muted)]">{ownershipNotice}</span>
         </footer>
       </body>
     </html>

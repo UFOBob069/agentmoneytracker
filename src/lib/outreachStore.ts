@@ -1,0 +1,290 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { adminDb } from "./firebaseAdmin";
+import { enroll, partners, normalEmail } from "./closingCircle";
+import { stripe, STRIPE_CONFIG } from "./stripe";
+import {
+  deliver,
+  hash,
+  invitation,
+  InviteError,
+  missingMail,
+} from "./invitation";
+import {
+  discounts,
+  unavailable,
+  type Contact,
+  type Details,
+  type Kind,
+  type Offer,
+} from "./outreach";
+
+export const contacts = adminDb
+  .collection("privatePrograms")
+  .doc("closingCircle")
+  .collection("contacts");
+type RecordData = Contact & { token: string };
+export const stripeMode = () =>
+  !stripe || STRIPE_CONFIG.PRODUCT_ID === "prod_xxx"
+    ? null
+    : /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || "")
+      ? "live"
+      : "test";
+
+function details(input: Details): Details {
+  function field(value: string, max: number) {
+    if (typeof value !== "string" || value.length > max)
+      throw new InviteError("Check the contact details.");
+    return value.trim();
+  }
+  const name = field(input?.name, 80);
+  const email = normalEmail(field(input.email, 254));
+  if (
+    !name ||
+    /[\r\n]/.test(name) ||
+    !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)
+  )
+    throw new InviteError("Enter the agent’s name and a valid email.");
+  return {
+    name,
+    email,
+    brokerage: field(input.brokerage, 120),
+    notes: field(input.notes, 2000),
+    intro: field(input.intro, 350),
+    permission: input.permission === true,
+  };
+}
+function publicContact(record: RecordData) {
+  const copy: Contact & { token?: string } = { ...record };
+  delete copy.token;
+  return copy;
+}
+export async function listContacts() {
+  const rows = await contacts.orderBy("updated", "desc").get();
+  return rows.docs.map((row) => publicContact(row.data() as RecordData));
+}
+export async function save(input: Details, existingId?: string) {
+  const data = details(input);
+  const id = hash(data.email);
+  if (existingId && existingId !== id)
+    throw new InviteError("Create a separate contact for another email.");
+  await adminDb.runTransaction(async (tx) => {
+    const ref = contacts.doc(id);
+    const current = await tx.get(ref);
+    if (current.exists && !existingId)
+      throw new InviteError(
+        "That email is already saved. Search for the contact to continue.",
+      );
+    if (existingId && !current.exists)
+      throw new InviteError("Contact not found.");
+    tx.set(
+      ref,
+      {
+        ...data,
+        id,
+        updated: Date.now(),
+        ...(current.exists ? {} : { token: randomBytes(24).toString("hex") }),
+        ...(current.get("optedOut") ? { permission: false } : {}),
+      },
+      { merge: true },
+    );
+  });
+  return id;
+}
+
+function ensureAllowed(record: RecordData) {
+  if (record.optedOut) throw new InviteError("This contact has unsubscribed.");
+}
+async function change(
+  id: string,
+  update: (current: RecordData) => Partial<Contact>,
+) {
+  return adminDb.runTransaction(async (tx) => {
+    const ref = contacts.doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new InviteError("Contact not found.");
+    const record = snap.data() as RecordData;
+    const patch = update(record);
+    if (!Object.keys(patch).length) return record;
+    const next = { ...record, ...patch, updated: Date.now() };
+    tx.set(ref, next);
+    return next;
+  });
+}
+
+async function issue(offer: Offer) {
+  if (!stripe || !stripeMode())
+    throw new InviteError("Set up Stripe and STRIPE_PRODUCT_ID first.");
+  const { code, percent, expires } = offer;
+  const expires_at = Math.floor(expires! / 1000);
+  // A retry after a lost response must recover the same single-use promotion.
+  const previous = (await stripe.promotionCodes.list({ code, limit: 1 }))
+    .data[0];
+  if (previous) {
+    if (
+      previous.metadata?.amtInvite !== code ||
+      previous.coupon.percent_off !== percent ||
+      !previous.active ||
+      previous.times_redeemed
+    )
+      throw new InviteError("Check this code in Stripe before continuing.");
+    return previous.id;
+  }
+  const coupon = await stripe.coupons.create(
+    {
+      percent_off: percent,
+      duration: "once",
+      applies_to: { products: [STRIPE_CONFIG.PRODUCT_ID] },
+      max_redemptions: 1,
+      redeem_by: expires_at,
+      name: percent + "% off your first payment",
+    },
+    { idempotencyKey: "amt-coupon-" + code },
+  );
+  const promo = await stripe.promotionCodes.create(
+    {
+      coupon: coupon.id,
+      code,
+      max_redemptions: 1,
+      expires_at,
+      metadata: { amtInvite: code },
+    },
+    { idempotencyKey: "amt-promo-" + code },
+  );
+  return promo.id;
+}
+
+export async function prepare(id: string, kind: Kind, percent?: number) {
+  const record = await change(id, (current) => {
+    ensureAllowed(current);
+    if (kind === "circle" || current.promo) return {};
+    if (!stripeMode() || !discounts.includes(percent!))
+      throw new InviteError("Choose an available Stripe discount.");
+    const created = Date.now();
+    return {
+      promo: {
+        code: "AMT" + randomBytes(7).toString("hex").toUpperCase(),
+        percent: percent!,
+        created,
+        expires: created + 30 * 86400000,
+      },
+    };
+  });
+  if (kind === "circle" && !record.circle) {
+    const code = await enroll(record.email);
+    await change(id, (current) =>
+      current.circle ? {} : { circle: { code, created: Date.now() } },
+    );
+  }
+  if (kind === "promo" && !record.promo?.stripeId) {
+    if (unavailable(record.promo!))
+      throw new InviteError("This promotion has expired.");
+    const stripeId = await issue(record.promo!);
+    await change(id, (current) => ({ promo: { ...current.promo!, stripeId } }));
+  }
+}
+
+export async function refresh(id: string, kind: Kind) {
+  const record = await change(id, () => ({}));
+  const offer = record[kind];
+  if (!offer) throw new InviteError("Prepare an invitation first.");
+  if (kind === "circle") {
+    const converted = !!(await partners.doc(offer.code).get()).get("uid");
+    await change(id, (current) => ({
+      circle: { ...current.circle!, converted },
+    }));
+  } else {
+    if (!stripe || !offer.stripeId)
+      throw new InviteError("Finish creating the Stripe code first.");
+    const promo = await stripe.promotionCodes.retrieve(offer.stripeId);
+    await change(id, (current) => ({
+      promo: {
+        ...current.promo!,
+        converted: promo.times_redeemed > 0,
+        inactive: !promo.active,
+      },
+    }));
+  }
+}
+
+export async function view(id: string, kind: Kind) {
+  const record = await change(id, () => ({}));
+  const offer = record[kind];
+  return {
+    contact: publicContact(record),
+    preview:
+      !record.optedOut && offer && (kind === "circle" || offer.stripeId)
+        ? invitation(record, kind).preview
+        : null,
+  };
+}
+
+export async function send(id: string, kind: Kind, digest: string) {
+  if (missingMail().length)
+    throw new InviteError("Finish the email setup before sending.");
+  if (kind === "promo") {
+    if (stripeMode() !== "live" && process.env.NODE_ENV === "production")
+      throw new InviteError("Test codes can’t be sent in production.");
+    await refresh(id, kind);
+  }
+  const record = await change(id, (current) => {
+    ensureAllowed(current);
+    if (!current.permission)
+      throw new InviteError("Confirm email permission before sending.");
+    const offer = current[kind];
+    if (!offer || unavailable(offer))
+      throw new InviteError("This offer is unavailable.");
+    const prior = offer.delivery;
+    if (prior?.accepted)
+      throw new InviteError("This invitation was already sent.");
+    const now = Date.now();
+    if (
+      prior &&
+      !prior.failed &&
+      now - (prior.attempted ?? prior.started) < 60000
+    )
+      throw new InviteError("Already sending. Refresh in one minute.");
+    if (
+      prior &&
+      (prior.digest !== digest || now - prior.started > 23 * 3600000)
+    )
+      throw new InviteError(
+        "Check Resend activity. This attempt is locked to prevent duplicate mail.",
+      );
+    if (invitation(current, kind).preview.digest !== digest)
+      throw new InviteError(
+        "The preview changed. Reopen this invitation and review it.",
+      );
+    return {
+      [kind]: {
+        ...offer,
+        delivery: { digest, started: prior?.started ?? now, attempted: now },
+      },
+    };
+  });
+  const delivery = record[kind]!.delivery!;
+  let messageId: string;
+  try {
+    messageId = await deliver(invitation(record, kind));
+  } catch {
+    await change(id, (current) =>
+      current[kind]?.delivery?.accepted
+        ? {}
+        : {
+            [kind]: {
+              ...current[kind],
+              delivery: { ...delivery, failed: true },
+            },
+          },
+    );
+    throw new InviteError(
+      "Send unconfirmed. Check Resend activity and retry the same message within 23 hours.",
+    );
+  }
+  await change(id, (current) => ({
+    [kind]: {
+      ...current[kind],
+      delivery: { ...delivery, messageId, accepted: Date.now() },
+    },
+  }));
+}

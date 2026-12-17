@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { billingIdentity } from "@/lib/billingIdentity";
-import { enroll, normalEmail, ownedCode } from "@/lib/closingCircle";
+import { enroll, isOperator, ownedCode } from "@/lib/closingCircle";
 import { partnerStatement } from "@/lib/partnerStatement";
 import { payments, partners, validCode } from "@/lib/closingCircle";
 import { adminDb } from "@/lib/firebaseAdmin";
@@ -13,9 +13,7 @@ export async function POST(request: Request) {
       { error: "Verify your email to access Closing Circle." },
       { status: 403 },
     );
-  const admin =
-    normalEmail(user.email) ===
-    normalEmail(process.env.CIRCLE_OPERATOR_EMAIL || "david.eagan@gmail.com");
+  const admin = isOperator(user);
   try {
     const body = await request.json();
     if (["list", "settle"].includes(body.action)) {
