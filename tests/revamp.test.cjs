@@ -28,6 +28,33 @@ const ledger = load("src/lib/ledger.ts");
 const { percentageClosing } = load("src/lib/commission.ts");
 const offer = load("src/lib/offer.ts");
 const company = load("src/lib/company.ts");
+test("sign-in offers password recovery without disclosing account details and supports switching", async () => {
+  const providers = [];
+  class GoogleProvider {
+    setCustomParameters(options) { this.options = options; }
+  }
+  const { signInFailure, continueWithGoogle } = load("src/lib/signIn.ts", {
+    "firebase/auth": {
+      GoogleAuthProvider: GoogleProvider,
+      signInWithPopup: async (_, provider) => providers.push(provider),
+    },
+    "./firebaseAuth": { auth: {} },
+  });
+  const password = signInFailure({code:"auth/invalid-credential"}, "email");
+  assert.match(password.message, /password reset/);
+  assert.doesNotMatch(password.message, /Google/);
+  for (const code of ["auth/user-not-found", "auth/wrong-password", "auth/invalid-login-credentials"]) {
+    assert.deepEqual(signInFailure({code}, "email"), password);
+  }
+  assert.equal(signInFailure({code:"auth/too-many-requests"}, "email").reason, "rate_limited");
+  assert.equal(signInFailure({code:"auth/popup-blocked"}, "google").reason, "popup_blocked");
+  assert.equal(signInFailure({code:"auth/invalid-credential"}, "google").message.includes("password"), false);
+  assert.equal(offer.returnPath("/admin"), "/admin");
+  await continueWithGoogle(true);
+  await continueWithGoogle();
+  assert.deepEqual(providers[0].options, {prompt:"select_account"});
+  assert.equal(providers[1].options, undefined);
+});
 test("the terms and privacy notice identify Eagan Digital LLC as owner and operator", () => {
   const { renderToStaticMarkup } = require("react-dom/server");
   assert.equal(company.companyName, "Eagan Digital LLC");
@@ -921,6 +948,10 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     await assert.rejects(api.save({...contact,email:"alex@example.test"}), /already saved/);
     await api.prepare(id,"circle");
     const {preview} = await api.view(id,"circle");
+    assert.equal(preview.from, "owner@example.test");
+    assert.equal(preview.replyTo, "support@agentmoneytracker.com");
+    assert.match(preview.text, /David\nFounder, Agent Money Tracker/);
+    assert.match(preview.html, /David<br>Founder, Agent Money Tracker/);
     assert.equal(preview.link, outreach.site+"/r/"+await circle.enroll("alex@example.test"));
     assert.ok(preview.html.includes("mailto:"));
     assert.ok(preview.html.includes(company.ownershipNotice));
@@ -953,6 +984,47 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     assert.equal(sent.length,1);
     assert.deepEqual(sent[0].to,["alex@example.test"]);
     assert.ok(sent[0].headers["List-Unsubscribe"].includes("/unsubscribe?key="));
+
+    // Exercise the real error handling with mock provider responses only.
+    const store = load("src/lib/outreachStore.ts", {
+      "server-only": {}, "./closingCircle":circle, "./firebaseAdmin":deps["../../../../lib/firebaseAdmin"],
+      "./outreach":outreach, "./invitation":mail, "./stripe":{stripe, STRIPE_CONFIG:{PRODUCT_ID:"prod_test"}},
+    });
+    const testId = await api.save({...contact,email:"rejection@example.test",permission:true});
+    await store.prepare(testId,"circle");
+    const read = () => store.view(testId,"circle");
+    const attempt = async () => store.send(testId,"circle",(await read()).preview.digest);
+    const rejectDomain = async () => Response.json(
+      { name:"validation_error", message:"The secret.example domain is not verified. recipient@example.test" },
+      {status:403},
+    );
+    try {
+      global.fetch = rejectDomain;
+      await assert.rejects(attempt(), err => err instanceof mail.MailRejected &&
+        /exact From domain/.test(err.message) && !err.message.includes("secret.example") && !err.message.includes("recipient@example.test"));
+      assert.equal((await read()).contact.circle.delivery,undefined);
+      process.env.RESEND_FROM = "David | Agent Money Tracker <david@hello.agentmoneytracker.com>";
+      assert.equal((await read()).preview.from,process.env.RESEND_FROM);
+      global.fetch = async () => Response.json({ name:"validation_error",message:"API key is invalid" },{status:401});
+      await assert.rejects(attempt(), /RESEND_API_KEY/);
+      global.fetch = async () => { throw Error("network failure"); };
+      await assert.rejects(attempt(), /23 hours/);
+      const pending = await read();
+      assert.equal(pending.contact.circle.delivery.failed,true);
+      assert.equal(pending.preview.digest,pending.contact.circle.delivery.digest);
+      global.fetch = rejectDomain;
+      await assert.rejects(attempt(),/23 hours/);
+      assert.equal((await read()).contact.circle.delivery.started,pending.contact.circle.delivery.started);
+      process.env.RESEND_FROM = "owner@example.test";
+      await assert.rejects(attempt(),/locked/);
+      const legacy = docs.get("privatePrograms/closingCircle/contacts/"+testId);
+      delete legacy.circle.delivery.template;
+      assert.match((await read()).preview.text,/David\nAgent Money Tracker/);
+      assert.doesNotMatch((await read()).preview.html,/Founder,/);
+    } finally {
+      global.fetch = originalFetch;
+      process.env.RESEND_FROM = "owner@example.test";
+    }
 
     const codes = [];
     stripe.coupons = {create:async params=>{

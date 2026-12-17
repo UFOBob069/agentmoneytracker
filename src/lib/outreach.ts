@@ -16,6 +16,8 @@ export type Offer = {
   converted?: boolean;
   inactive?: boolean;
   delivery?: {
+    template?: "founder";
+    retry?: boolean;
     started: number;
     attempted?: number;
     digest: string;
@@ -32,6 +34,8 @@ export type Contact = Details & {
   promo?: Offer;
 };
 export type Preview = {
+  from: string;
+  replyTo: string;
   subject: string;
   text: string;
   html: string;
@@ -41,6 +45,7 @@ export type Preview = {
 };
 export type Settings = { missing: string[]; stripe: "live" | "test" | null };
 export const discounts = [20, 30, 50];
+export const retryWindow = 23 * 60 * 60 * 1000;
 export const site = "https://www.agentmoneytracker.com";
 export const promoPattern = /^AMT[A-F0-9]{14}$/;
 export function unavailable(offer: Offer) {

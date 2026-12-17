@@ -8,10 +8,12 @@ import {
   hash,
   invitation,
   InviteError,
+  MailRejected,
   missingMail,
 } from "./invitation";
 import {
   discounts,
+  retryWindow,
   unavailable,
   type Contact,
   type Details,
@@ -246,7 +248,7 @@ export async function send(id: string, kind: Kind, digest: string) {
       throw new InviteError("Already sending. Refresh in one minute.");
     if (
       prior &&
-      (prior.digest !== digest || now - prior.started > 23 * 3600000)
+      (prior.digest !== digest || now - prior.started >= retryWindow)
     )
       throw new InviteError(
         "Check Resend activity. This attempt is locked to prevent duplicate mail.",
@@ -258,7 +260,13 @@ export async function send(id: string, kind: Kind, digest: string) {
     return {
       [kind]: {
         ...offer,
-        delivery: { digest, started: prior?.started ?? now, attempted: now },
+        delivery: {
+          digest,
+          started: prior?.started ?? now,
+          attempted: now,
+          ...(prior && !prior.template ? {} : { template: "founder" }),
+          ...(prior ? { retry: true } : {}),
+        },
       },
     };
   });
@@ -266,19 +274,32 @@ export async function send(id: string, kind: Kind, digest: string) {
   let messageId: string;
   try {
     messageId = await deliver(invitation(record, kind));
-  } catch {
-    await change(id, (current) =>
-      current[kind]?.delivery?.accepted
-        ? {}
-        : {
-            [kind]: {
-              ...current[kind],
-              delivery: { ...delivery, failed: true },
-            },
-          },
-    );
+  } catch (error) {
+    const rejected = error instanceof MailRejected;
+    // A subsequent rejection cannot establish what happened on an earlier timeout.
+    const safeToCorrect = rejected && !delivery.retry;
+    await change(id, (current) => {
+      const saved = current[kind]!;
+      if (
+        saved.delivery?.accepted ||
+        saved.delivery?.attempted !== delivery.attempted
+      )
+        return {};
+      if (safeToCorrect) {
+        const next = { ...saved };
+        delete next.delivery;
+        return { [kind]: next };
+      }
+      return { [kind]: { ...saved, delivery: { ...delivery, failed: true } } };
+    });
+    const reason = rejected
+      ? error.message
+      : "No delivery confirmation from Resend.";
+    console.warn("[outreach]", reason);
+    if (safeToCorrect) throw error;
     throw new InviteError(
-      "Send unconfirmed. Check Resend activity and retry the same message within 23 hours.",
+      reason +
+        " Check Resend Logs before retrying. Only the same message can be retried, within 23 hours of the first attempt.",
     );
   }
   await change(id, (current) => ({

@@ -15,12 +15,14 @@ Use the existing Firebase Admin credentials and `CIRCLE_OPERATOR_EMAIL`. Verify 
 | Server variable | Purpose |
 | --- | --- |
 | `RESEND_API_KEY` | Sending key for the verified domain |
-| `RESEND_FROM` | Sender on that domain, for example `David at Agent Money Tracker <david@agentmoneytracker.com>` |
+| `RESEND_FROM` | Sender on the exact domain verified by the Resend team, for example `David \| Agent Money Tracker <david@hello.agentmoneytracker.com>` |
 | `OUTREACH_POSTAL_ADDRESS` | Business mailing address shown in invitation footers |
 | `RESEND_REPLY_TO` | Optional reply address, defaults to `support@agentmoneytracker.com` |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRODUCT_ID` | Existing Stripe account and subscription product shared by both plan prices |
 
 Keep credentials server-side. Set the variables before deploying. Use a separate Firebase project and Stripe test key for QA. The invitation links point to the public production domain. Until mail is configured, admins can still prepare and copy links. Confirm permission before sending. Unsubscribing blocks future CRM invitations for the email without changing a subscription or referral.
+
+Confirm the From and Reply-To headers in the administrator preview. The display name comes from `RESEND_FROM`. If delivery is uncertain, check the corresponding request in Resend Logs before retrying. A sender change also changes the message digest. The CRM preserves the original signature for pending attempts and blocks retries with changed content or sender. A confirmed rejection on the first attempt allows correction and a new manual send.
 
 ## Getting Started
 

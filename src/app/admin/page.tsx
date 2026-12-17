@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import {
@@ -18,8 +19,10 @@ import {
   Users,
 } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
+import { continueWithGoogle, signInFailure } from "@/lib/signIn";
 import {
   discounts,
+  retryWindow,
   unavailable,
   type Contact,
   type Details,
@@ -52,6 +55,8 @@ const defaultKind = (c: Contact) =>
     ? "promo"
     : "circle";
 
+class AccessDenied extends Error {}
+
 async function request(user: User, body: object) {
   const res = await fetch("/api/admin/contacts", {
     method: "POST",
@@ -62,8 +67,60 @@ async function request(user: User, body: object) {
     body: JSON.stringify(body),
   });
   const result = await res.json();
+  if (res.status === 403) throw new AccessDenied(result.error);
   if (!res.ok) throw Error(result.error || "Could not load contacts.");
   return result;
+}
+
+function AdminSignIn({ current }: { current?: User }) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  async function chooseAccount() {
+    setPending(true);
+    setMessage("");
+    try {
+      // Opening or dismissing the chooser leaves the current session intact.
+      const result = await continueWithGoogle(true);
+      if (result.user.uid === current?.uid) location.reload();
+    } catch (error) {
+      setMessage(signInFailure(error, "google").message);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <>
+      {current && (
+        <p>
+          Signed in as <strong>{current.email}</strong>. We couldn’t verify
+          admin access for this account.
+        </p>
+      )}
+      <p>Use your admin email and Agent Money Tracker password.</p>
+      <div className={s.actions}>
+        <Link className="action small" href="/signin?next=/admin">
+          {current ? "Switch account with email" : "Sign in with email"}
+        </Link>
+        <button
+          className="secondary"
+          disabled={pending}
+          onClick={chooseAccount}
+        >
+          <Image src="/google-g.svg" alt="" width={20} height={20} />
+          {pending
+            ? "Opening Google…"
+            : current
+              ? "Switch Google account"
+              : "Continue with Google"}
+        </button>
+      </div>
+      {message && (
+        <p role="alert" className={s.alert}>
+          {message}
+        </p>
+      )}
+    </>
+  );
 }
 export default function Admin() {
   const { user, loading } = useSubscription();
@@ -74,13 +131,7 @@ export default function Admin() {
       ) : (
         <div className={s.panel}>
           <h1>Agent CRM</h1>
-          {loading ? (
-            <p>Checking access…</p>
-          ) : (
-            <Link className="action small" href="/signin?next=/admin">
-              Sign in as an admin
-            </Link>
-          )}
+          {loading ? <p>Checking access…</p> : <AdminSignIn />}
         </div>
       )}
     </main>
@@ -88,6 +139,7 @@ export default function Admin() {
 }
 
 function Desk({ user }: { user: User }) {
+  const [denied, setDenied] = useState(false);
   const [settings, setSettings] = useState<Settings>();
   const [rows, setRows] = useState<Contact[]>([]);
   const [search, setSearch] = useState("");
@@ -111,7 +163,9 @@ function Desk({ user }: { user: User }) {
         setEditing(!data.contacts.length);
       })
       .catch((e) => {
-        if (current) setError(e.message);
+        if (!current) return;
+        if (e instanceof AccessDenied) setDenied(true);
+        else setError(e.message);
       });
     return () => {
       current = false;
@@ -186,7 +240,11 @@ function Desk({ user }: { user: User }) {
     return (
       <div className={s.panel}>
         <h1>Agent CRM</h1>
-        <p role="status">{error || "Checking admin access…"}</p>
+        {denied ? (
+          <AdminSignIn current={user} />
+        ) : (
+          <p role="status">{error || "Checking admin access…"}</p>
+        )}
         {error && (
           <button className="secondary" onClick={() => location.reload()}>
             Try again
@@ -203,6 +261,10 @@ function Desk({ user }: { user: User }) {
   );
   const offer = contact?.[kind];
   const delivery = offer?.delivery;
+  const retryUntil = delivery ? delivery.started + retryWindow : 0;
+  const locked =
+    !!delivery &&
+    (delivery.digest !== preview?.digest || Date.now() >= retryUntil);
   const circle = kind === "circle";
   const disabled = !!offer && unavailable(offer);
   const active = editing || !!contact;
@@ -599,6 +661,8 @@ function Desk({ user }: { user: User }) {
                                 <Mail size={18} /> Email preview
                               </h3>
                               <div className={s.message}>
+                                <p>From {preview.from}</p>
+                                <p>Reply-To {preview.replyTo}</p>
                                 <p>To {contact.email}</p>
                                 <strong>{preview.subject}</strong>
                                 <iframe
@@ -623,8 +687,23 @@ function Desk({ user }: { user: User }) {
                               )}
                               {delivery && (
                                 <p className={s.alert}>
-                                  Previous send unconfirmed. Check Resend before
-                                  retrying.
+                                  Previous send unconfirmed. Check{" "}
+                                  <a
+                                    className="underline"
+                                    href="https://resend.com/logs"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    Resend Logs
+                                  </a>{" "}
+                                  for{" "}
+                                  {new Date(delivery.started).toLocaleString()}{" "}
+                                  before retrying.
+                                  {locked
+                                    ? " Sending is locked because the message or sender changed, or the retry window closed."
+                                    : " Only retry the identical message before " +
+                                      new Date(retryUntil).toLocaleString() +
+                                      "."}
                                 </p>
                               )}
                               {confirm ? (
@@ -637,7 +716,7 @@ function Desk({ user }: { user: User }) {
                                   <div className={s.actions}>
                                     <button
                                       className="action small"
-                                      disabled={busy}
+                                      disabled={busy || locked}
                                       onClick={() => run("send")}
                                     >
                                       <Send size={16} /> Confirm send
@@ -655,6 +734,7 @@ function Desk({ user }: { user: User }) {
                                   className="action small"
                                   disabled={
                                     busy ||
+                                    locked ||
                                     !contact.permission ||
                                     !!settings.missing.length
                                   }
