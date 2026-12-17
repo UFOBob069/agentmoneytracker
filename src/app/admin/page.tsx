@@ -22,6 +22,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { continueWithGoogle, signInFailure } from "@/lib/signIn";
 import {
   discounts,
+  retryWindow,
   unavailable,
   type Contact,
   type Details,
@@ -260,6 +261,10 @@ function Desk({ user }: { user: User }) {
   );
   const offer = contact?.[kind];
   const delivery = offer?.delivery;
+  const retryUntil = delivery ? delivery.started + retryWindow : 0;
+  const locked =
+    !!delivery &&
+    (delivery.digest !== preview?.digest || Date.now() >= retryUntil);
   const circle = kind === "circle";
   const disabled = !!offer && unavailable(offer);
   const active = editing || !!contact;
@@ -656,6 +661,8 @@ function Desk({ user }: { user: User }) {
                                 <Mail size={18} /> Email preview
                               </h3>
                               <div className={s.message}>
+                                <p>From {preview.from}</p>
+                                <p>Reply-To {preview.replyTo}</p>
                                 <p>To {contact.email}</p>
                                 <strong>{preview.subject}</strong>
                                 <iframe
@@ -680,8 +687,23 @@ function Desk({ user }: { user: User }) {
                               )}
                               {delivery && (
                                 <p className={s.alert}>
-                                  Previous send unconfirmed. Check Resend before
-                                  retrying.
+                                  Previous send unconfirmed. Check{" "}
+                                  <a
+                                    className="underline"
+                                    href="https://resend.com/logs"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    Resend Logs
+                                  </a>{" "}
+                                  for{" "}
+                                  {new Date(delivery.started).toLocaleString()}{" "}
+                                  before retrying.
+                                  {locked
+                                    ? " Sending is locked because the message or sender changed, or the retry window closed."
+                                    : " Only retry the identical message before " +
+                                      new Date(retryUntil).toLocaleString() +
+                                      "."}
                                 </p>
                               )}
                               {confirm ? (
@@ -694,7 +716,7 @@ function Desk({ user }: { user: User }) {
                                   <div className={s.actions}>
                                     <button
                                       className="action small"
-                                      disabled={busy}
+                                      disabled={busy || locked}
                                       onClick={() => run("send")}
                                     >
                                       <Send size={16} /> Confirm send
@@ -712,6 +734,7 @@ function Desk({ user }: { user: User }) {
                                   className="action small"
                                   disabled={
                                     busy ||
+                                    locked ||
                                     !contact.permission ||
                                     !!settings.missing.length
                                   }
