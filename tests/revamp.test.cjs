@@ -28,7 +28,7 @@ const ledger = load("src/lib/ledger.ts");
 const { percentageClosing } = load("src/lib/commission.ts");
 const offer = load("src/lib/offer.ts");
 const company = load("src/lib/company.ts");
-test("sign-in gives Google guidance without disclosing account details and supports switching", async () => {
+test("sign-in offers password recovery without disclosing account details and supports switching", async () => {
   const providers = [];
   class GoogleProvider {
     setCustomParameters(options) { this.options = options; }
@@ -41,8 +41,8 @@ test("sign-in gives Google guidance without disclosing account details and suppo
     "./firebaseAuth": { auth: {} },
   });
   const password = signInFailure({code:"auth/invalid-credential"}, "email");
-  assert.match(password.message, /Continue with Google/);
-  assert.match(password.message, /Forgot password/);
+  assert.match(password.message, /password reset/);
+  assert.doesNotMatch(password.message, /Google/);
   for (const code of ["auth/user-not-found", "auth/wrong-password", "auth/invalid-login-credentials"]) {
     assert.deepEqual(signInFailure({code}, "email"), password);
   }

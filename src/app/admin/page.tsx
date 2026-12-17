@@ -95,27 +95,27 @@ function AdminSignIn({ current }: { current?: User }) {
           admin access for this account.
         </p>
       )}
-      <p>
-        Choose the Google account you use to administer Agent Money Tracker.
-      </p>
-      <button className="secondary" disabled={pending} onClick={chooseAccount}>
-        <Image src="/google-g.svg" alt="" width={20} height={20} />
-        {pending
-          ? "Opening Google…"
-          : current
-            ? "Switch Google account"
-            : "Continue with Google"}
-      </button>
+      <p>Use your admin email and Agent Money Tracker password.</p>
+      <div className={s.actions}>
+        <Link className="action small" href="/signin?next=/admin">
+          {current ? "Switch account with email" : "Sign in with email"}
+        </Link>
+        <button
+          className="secondary"
+          disabled={pending}
+          onClick={chooseAccount}
+        >
+          <Image src="/google-g.svg" alt="" width={20} height={20} />
+          {pending
+            ? "Opening Google…"
+            : current
+              ? "Switch Google account"
+              : "Continue with Google"}
+        </button>
+      </div>
       {message && (
         <p role="alert" className={s.alert}>
           {message}
-        </p>
-      )}
-      {!current && (
-        <p>
-          <Link className="text-action" href="/signin?next=/admin">
-            Sign in with an Agent Money Tracker password
-          </Link>
         </p>
       )}
     </>

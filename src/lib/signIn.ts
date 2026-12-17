@@ -10,7 +10,7 @@ export function continueWithGoogle(chooseAccount = false) {
 const passwordFailure = {
   reason: "invalid_credentials",
   message:
-    "That email and password didn’t work. If you signed up with Google, choose Continue with Google above. For an email account, try Forgot password.",
+    "That email and password didn’t work. Check your email address or use the password reset link to set a new password.",
 };
 
 const failures: Record<string, { reason: string; message: string }> = {
@@ -78,7 +78,7 @@ export function signInFailure(
           ? "Google sign-in didn’t finish. Reopen the account chooser and try again."
           : signup
             ? "We couldn’t create your account. Check your details and try again."
-            : "We couldn’t sign you in. If you joined with Google, choose Continue with Google above.",
+            : "We couldn’t sign you in. Check your email address or reset your password.",
     }
   );
 }

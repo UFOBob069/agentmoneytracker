@@ -49,6 +49,7 @@ export default function AccountFlow({
   const [googleError, setGoogleError] = useState("");
   const [googlePending, setGooglePending] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const adminSignIn = !signup && next === "/admin";
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const code = new URLSearchParams(location.hash.slice(1)).get("promo");
@@ -64,10 +65,11 @@ export default function AccountFlow({
     }
   }, []);
   useEffect(() => {
-    if (ready && user && ((!signup && next === "/admin") ||
-      (!loading && !accessError && (!signup || active || cardFree))))
+    // The admin sign-in form doubles as an account switcher. An existing
+    // session must not bounce someone back to the denied page.
+    if (!adminSignIn && ready && user && !loading && !accessError && (!signup || active || cardFree))
       router.replace(next);
-  }, [ready, user, loading, signup, active, cardFree, next, router, accessError]);
+  }, [adminSignIn, ready, user, loading, signup, active, cardFree, next, router, accessError]);
   async function authenticate(google: boolean) {
     if (busy) return;
     setBusy(true);
@@ -86,6 +88,10 @@ export default function AccountFlow({
           ? await createUserWithEmailAndPassword(auth, email, password)
           : await signInWithEmailAndPassword(auth, email.trim(), password);
       setGooglePending(false);
+      if (adminSignIn) {
+        router.replace("/admin");
+        return;
+      }
       const newAccount = getAdditionalUserInfo(result)?.isNewUser === true;
       if (signup) track("signup_auth_success", {
         method, plan: signupPlan, new_account: newAccount, elapsed_ms: Math.round(performance.now() - startedAt),
@@ -253,17 +259,15 @@ export default function AccountFlow({
             </p>
           </>
         )}
-        {loading || !ready ? (
+        {!ready || (loading && !adminSignIn) ? (
           <p role="status">Checking your account…</p>
-        ) : !user ? (
+        ) : !user || adminSignIn ? (
           <>
             {auth.config.authDomain && ["handler.js", "iframe.js"].map(file => (
               <link key={file} rel="prefetch" href={`https://${auth.config.authDomain}/__/auth/${file}`} />
             ))}
-            {!signup && next === "/admin" && (
-              <p>Choose your verified admin account in Google. The email form below is for accounts with a separate Agent Money Tracker password.</p>
-            )}
-            <div className={styles.googleFrame}>{googleButton}</div>
+            {adminSignIn && user && <p>Currently signed in as {user.email}. Enter your admin credentials to switch accounts.</p>}
+            {!adminSignIn && <div className={styles.googleFrame}>{googleButton}</div>}
             {googlePending && <p className={styles.googleStatus} role="status">Waiting for Google. Choose your account in the sign-in window to continue.</p>}
             {googleError && <p role="alert" className="error">{googleError}</p>}
             {signup && (
@@ -318,15 +322,20 @@ export default function AccountFlow({
             {!signup && (
               <button
                 className="text-action"
+                disabled={busy}
                 onClick={async () => {
                   setError("");
                   setGoogleError("");
-                  if (!email)
+                  setMessage("");
+                  if (!email.trim())
                     return setMessage(
                       "Enter your email above to request a reset link.",
                     );
+                  setBusy(true);
                   try {
-                    await sendPasswordResetEmail(auth, email.trim());
+                    await sendPasswordResetEmail(auth, email.trim(), adminSignIn
+                      ? { url: "https://www.agentmoneytracker.com/signin?next=/admin" }
+                      : undefined);
                     setMessage(
                       "If an account matches, check your inbox for a reset link.",
                     );
@@ -334,13 +343,17 @@ export default function AccountFlow({
                     setError(
                       "Unable to send a reset link. Check the email and retry.",
                     );
+                  } finally {
+                    setBusy(false);
                   }
                 }}
               >
-                Forgot password?
+                {adminSignIn ? "Set or reset password" : "Forgot password?"}
               </button>
             )}
-            <p>
+            {adminSignIn ? (
+              <div className={styles.googleFrame}>{googleButton}</div>
+            ) : <p>
               {signup ? "Already have an account? " : "New here? "}
               <Link
                 className="text-action"
@@ -352,7 +365,7 @@ export default function AccountFlow({
               >
                 {signup ? "Sign in" : "Create a free account"} →
               </Link>
-            </p>
+            </p>}
           </>
         ) : signup && !active && !cardFree ? (
           <>
@@ -379,7 +392,7 @@ export default function AccountFlow({
           <p><Link className="text-action" href={"/signup?free=1&next=" + encodeURIComponent(next.startsWith("/deals?estimate=") ? next : "/dashboard")}>Track one closing free without a card →</Link></p>
         )}
         {message && <p role="status">{message}</p>}
-        {(error || accessError) && (
+        {(error || (!adminSignIn && accessError)) && (
           <p role="alert" className="error">
             {error || accessError}
           </p>
