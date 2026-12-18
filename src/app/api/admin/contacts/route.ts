@@ -3,6 +3,7 @@ import { billingIdentity } from "@/lib/billingIdentity";
 import { isOperator } from "@/lib/closingCircle";
 import { InviteError, missingMail } from "@/lib/invitation";
 import {
+  compose,
   listContacts,
   prepare,
   refresh,
@@ -31,14 +32,19 @@ export async function POST(request: Request) {
         contacts: await listContacts(),
         settings: { missing: missingMail(), stripe: stripeMode() },
       });
-    if (kind !== "circle" && kind !== "promo")
+    if (kind !== "circle" && kind !== "promo" && kind !== "note")
       return json({ error: "Choose an invitation." }, 400);
     const id = action === "save" ? await save(body.details, body.id) : body.id;
     if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id))
       return json({ error: "Choose a contact." }, 400);
     if (action === "prepare") await prepare(id, kind, body.percent);
-    else if (action === "send") await send(id, kind, body.digest);
-    else if (action === "refresh") await refresh(id, kind);
+    else if (action === "compose")
+      await compose(id, kind, body.draft, body.digest, body.previousId);
+    else if (action === "send") {
+      if (body.confirmed !== true)
+        return json({ error: "Review and confirm the email first." }, 400);
+      await send(id, kind, body.digest);
+    } else if (action === "refresh") await refresh(id, kind);
     else if (action !== "view" && action !== "save")
       return json({ error: "Unknown request." }, 400);
     return json(await view(id, kind));

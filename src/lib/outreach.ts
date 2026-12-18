@@ -1,4 +1,6 @@
-export type Kind = "circle" | "promo";
+export type Kind = "circle" | "promo" | "note";
+export type CopyDraft = { subject: string; body: string };
+export type MailReceipt = { kind: Kind; accepted: number; messageId: string };
 export type Details = {
   name: string;
   email: string;
@@ -8,6 +10,8 @@ export type Details = {
   permission: boolean;
 };
 export type Offer = {
+  draft?: CopyDraft;
+  edition?: string;
   code: string;
   created: number;
   percent?: number;
@@ -16,7 +20,7 @@ export type Offer = {
   converted?: boolean;
   inactive?: boolean;
   delivery?: {
-    template?: "founder";
+    template?: "founder" | "branded";
     retry?: boolean;
     started: number;
     attempted?: number;
@@ -32,8 +36,11 @@ export type Contact = Details & {
   optedOut?: boolean;
   circle?: Offer;
   promo?: Offer;
+  note?: Offer;
+  recent?: MailReceipt[];
 };
 export type Preview = {
+  body: string;
   from: string;
   replyTo: string;
   subject: string;

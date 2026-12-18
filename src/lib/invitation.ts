@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { ownershipNotice } from "./company";
+import { brandedEmail } from "./emailLayout";
 import { site, type Contact, type Kind, type Preview } from "./outreach";
 
 export class InviteError extends Error {}
@@ -65,107 +66,133 @@ export function invitation(contact: Contact & { token: string }, kind: Kind) {
     throw new InviteError("Prepare this offer first.");
   const circle = kind === "circle";
   const link =
-    site + (circle ? "/r/" : "/signup?plan=monthly#promo=") + offer.code;
+    kind === "note"
+      ? ""
+      : site + (circle ? "/r/" : "/signup?plan=monthly#promo=") + offer.code;
   const share = circle
     ? "Want to see what you’ll keep after a split, fees and taxes? Try Agent Money Tracker with my link. Eligible new subscribers get 60 days free with a card. I may earn a commission if you subscribe.\n" +
       link
     : "";
-  const subject = circle
-    ? "Your Closing Circle link is ready"
-    : offer.percent + "% off your first Agent Money Tracker payment";
+  const subject =
+    offer.draft?.subject ??
+    (circle
+      ? "Your Closing Circle link is ready"
+      : offer.percent + "% off your first Agent Money Tracker payment");
+  const body = offer.draft?.body ?? contact.intro;
   const unsubscribe = site + "/api/outreach/unsubscribe?key=" + contact.token;
   const claim = site + "/partners#join";
   const introduction = [
     "Hi " + contact.name.split(/\s+/)[0] + ",",
-    contact.intro,
+    body,
   ].filter(Boolean);
-  const explanation = circle
-    ? "I’ve set up your personal Closing Circle link. You can share it today, even without a subscription. You’ll earn 30% of eligible payments for as long as each referred agent subscribes. There’s no referral limit."
-    : "Try a recent closing in Agent Money Tracker to see what’s yours after your brokerage split, fees and tax set-aside.";
-  const instructions = circle
-    ? "Copy this message to share with an agent"
-    : "Use " +
-      offer.code +
-      " for " +
-      offer.percent +
-      "% off your first payment on a monthly or annual plan. This single-use code expires " +
-      new Date(offer.expires!).toUTCString() +
-      ".";
-  const terms = circle
-    ? "To claim your link and see your earnings, sign in with this email and verify it at " +
-      claim
-    : "A card is required for the trial. After your first discounted payment, your plan renews at the regular price unless you cancel in Settings.";
   const address = process.env.OUTREACH_POSTAL_ADDRESS?.trim() || "";
-  // Preserve the exact payload of attempts started before the new signature.
-  const signature =
-    offer.delivery && !offer.delivery.template
+  // Keep both historical formats byte-identical while a send is outstanding.
+  const legacy = () => {
+    const explanation = circle
+      ? "I’ve set up your personal Closing Circle link. You can share it today, even without a subscription. You’ll earn 30% of eligible payments for as long as each referred agent subscribes. There’s no referral limit."
+      : "Try a recent closing in Agent Money Tracker to see what’s yours after your brokerage split, fees and tax set-aside.";
+    const instructions = circle
+      ? "Copy this message to share with an agent"
+      : "Use " +
+        offer.code +
+        " for " +
+        offer.percent +
+        "% off your first payment on a monthly or annual plan. This single-use code expires " +
+        new Date(offer.expires!).toUTCString() +
+        ".";
+    const terms = circle
+      ? "To claim your link and see your earnings, sign in with this email and verify it at " +
+        claim
+      : "A card is required for the trial. After your first discounted payment, your plan renews at the regular price unless you cancel in Settings.";
+    // Preserve the exact payload of attempts started before the new signature.
+    const signature = !contact[kind]?.delivery?.template
       ? "David\nAgent Money Tracker"
       : "David\nFounder, Agent Money Tracker";
-  const text = [
-    ...introduction,
-    explanation,
-    instructions,
-    circle
-      ? share
-      : "Open your offer and confirm the discount at Stripe Checkout\n" + link,
-    terms,
-    signature,
-    ownershipNotice,
-    address,
-    "Unsubscribe from invitations\n" + unsubscribe,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  const action = circle
-    ? "mailto:?subject=Try%20Agent%20Money%20Tracker&body=" +
-      encodeURIComponent(share)
-    : link;
-  const escape = (value: string) =>
-    value
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("\n", "<br>");
-  const html = [
-    '<div style="font:16px/1.55 Arial,sans-serif;color:#153f31;max-width:540px;margin:auto;overflow-wrap:anywhere">',
-    '<div style="background:#153f31;color:white;padding:16px;border-radius:12px;font-weight:bold">Agent Money Tracker</div>',
-    ...[...introduction, explanation].map(
-      (value) => "<p>" + escape(value) + "</p>",
-    ),
-    '<div style="background:#edf6e9;border-radius:12px;padding:16px"><strong>' +
-      escape(instructions) +
-      "</strong>",
-    circle
-      ? "<p>" +
-        escape(share.slice(0, -link.length)) +
-        '<a href="' +
-        escape(link) +
+    const text = [
+      ...introduction,
+      explanation,
+      instructions,
+      circle
+        ? share
+        : "Open your offer and confirm the discount at Stripe Checkout\n" +
+          link,
+      terms,
+      signature,
+      ownershipNotice,
+      address,
+      "Unsubscribe from invitations\n" + unsubscribe,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const action = circle
+      ? "mailto:?subject=Try%20Agent%20Money%20Tracker&body=" +
+        encodeURIComponent(share)
+      : link;
+    const escape = (value: string) =>
+      value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("\n", "<br>");
+    const html = [
+      '<div style="font:16px/1.55 Arial,sans-serif;color:#153f31;max-width:540px;margin:auto;overflow-wrap:anywhere">',
+      '<div style="background:#153f31;color:white;padding:16px;border-radius:12px;font-weight:bold">Agent Money Tracker</div>',
+      ...[...introduction, explanation].map(
+        (value) => "<p>" + escape(value) + "</p>",
+      ),
+      '<div style="background:#edf6e9;border-radius:12px;padding:16px"><strong>' +
+        escape(instructions) +
+        "</strong>",
+      circle
+        ? "<p>" +
+          escape(share.slice(0, -link.length)) +
+          '<a href="' +
+          escape(link) +
+          '">' +
+          escape(link) +
+          "</a></p>"
+        : "",
+      '<p><a style="display:inline-block;border-radius:10px;background:#ffcf54;color:#153f31;padding:12px 16px;text-decoration:none;font-weight:bold" href="' +
+        escape(action) +
         '">' +
-        escape(link) +
-        "</a></p>"
-      : "",
-    '<p><a style="display:inline-block;border-radius:10px;background:#ffcf54;color:#153f31;padding:12px 16px;text-decoration:none;font-weight:bold" href="' +
-      escape(action) +
-      '">' +
-      (circle ? "Share by email" : "Open my offer") +
-      "</a></p></div>",
-    "<p>" +
-      escape(terms).replace(
-        claim,
-        '<a href="' + claim + '">Closing Circle</a>',
-      ) +
-      "</p>",
-    "<p>" +
-      escape(signature) +
-      "</p><small>" +
-      escape(ownershipNotice) +
-      "<br>" +
-      escape(address) +
-      '<br><a href="' +
-      unsubscribe +
-      '">Unsubscribe from invitations</a></small></div>',
-  ].join("");
+        (circle ? "Share by email" : "Open my offer") +
+        "</a></p></div>",
+      "<p>" +
+        escape(terms).replace(
+          claim,
+          '<a href="' + claim + '">Closing Circle</a>',
+        ) +
+        "</p>",
+      "<p>" +
+        escape(signature) +
+        "</p><small>" +
+        escape(ownershipNotice) +
+        "<br>" +
+        escape(address) +
+        '<br><a href="' +
+        unsubscribe +
+        '">Unsubscribe from invitations</a></small></div>',
+    ].join("");
+    return { html, text };
+  };
+  const { html, text } =
+    offer.delivery && offer.delivery.template !== "branded"
+      ? legacy()
+      : brandedEmail({
+          kind,
+          subject,
+          body,
+          greeting: introduction[0],
+          link,
+          share,
+          claim,
+          unsubscribe,
+          address,
+          percent: offer.percent,
+          expires: offer.expires,
+          code: offer.code,
+        });
   const payload = {
     from: process.env.RESEND_FROM,
     to: [contact.email],
@@ -178,8 +205,10 @@ export function invitation(contact: Contact & { token: string }, kind: Kind) {
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     },
   };
-  const digest = hash(JSON.stringify(payload));
+  // A deliberately prepared follow-up has its own key. Retries reuse it.
+  const digest = hash((offer.edition || "") + JSON.stringify(payload));
   const preview: Preview = {
+    body,
     from: displaySender(payload.from),
     replyTo: displaySender(payload.reply_to),
     subject,

@@ -16,6 +16,7 @@ import {
   retryWindow,
   unavailable,
   type Contact,
+  type CopyDraft,
   type Details,
   type Kind,
   type Offer,
@@ -157,6 +158,7 @@ async function issue(offer: Offer) {
 }
 
 export async function prepare(id: string, kind: Kind, percent?: number) {
+  if (kind === "note") throw new InviteError("Write your message first.");
   const record = await change(id, (current) => {
     ensureAllowed(current);
     if (kind === "circle" || current.promo) return {};
@@ -187,6 +189,7 @@ export async function prepare(id: string, kind: Kind, percent?: number) {
 }
 
 export async function refresh(id: string, kind: Kind) {
+  if (kind === "note") throw new InviteError("Choose an offer.");
   const record = await change(id, () => ({}));
   const offer = record[kind];
   if (!offer) throw new InviteError("Prepare an invitation first.");
@@ -209,13 +212,77 @@ export async function refresh(id: string, kind: Kind) {
   }
 }
 
+// The recipient and all offer details come from the saved contact. An edit
+// cannot release an outstanding attempt or replace a newer preview.
+export async function compose(
+  id: string,
+  kind: Kind,
+  draft: CopyDraft,
+  expected?: string,
+  previousId?: string,
+) {
+  if (
+    typeof draft?.subject !== "string" ||
+    !draft.subject.trim() ||
+    draft.subject.length > 180 ||
+    /[\p{Cc}\p{Zl}\p{Zp}]/u.test(draft.subject)
+  )
+    throw new InviteError("Use a single-line subject of up to 180 characters.");
+  if (
+    typeof draft.body !== "string" ||
+    draft.body.length > 5000 ||
+    draft.body.includes("\0") ||
+    (kind === "note" && !draft.body.trim())
+  )
+    throw new InviteError("Check your message. Use up to 5,000 characters.");
+  const copy = { subject: draft.subject.trim(), body: draft.body.trim() };
+  await change(id, (current) => {
+    ensureAllowed(current);
+    const offer = current[kind];
+    if (!offer && kind !== "note")
+      throw new InviteError("Prepare this offer first.");
+    const prior = offer?.delivery;
+    if (prior && !prior.accepted)
+      throw new InviteError(
+        "Check the unconfirmed send in Resend before continuing.",
+      );
+    if (offer && unavailable(offer))
+      throw new InviteError("This offer is unavailable.");
+    if (
+      (offer ? invitation(current, kind).preview.digest : undefined) !==
+        expected ||
+      prior?.messageId !== previousId ||
+      (prior && !prior.messageId)
+    )
+      throw new InviteError(
+        "The message changed. Reopen this contact to review it.",
+      );
+    const next: Offer = offer
+      ? { ...offer }
+      : { code: "", created: Date.now() };
+    next.draft = copy;
+    if (!prior) return { [kind]: next };
+    delete next.delivery;
+    next.edition = randomBytes(16).toString("hex");
+    const receipt = {
+      kind,
+      accepted: prior.accepted!,
+      messageId: prior.messageId!,
+    };
+    return {
+      [kind]: next,
+      recent: [receipt, ...(current.recent || [])].slice(0, 10),
+    };
+  });
+}
+
 export async function view(id: string, kind: Kind) {
   const record = await change(id, () => ({}));
   const offer = record[kind];
   return {
     contact: publicContact(record),
     preview:
-      !record.optedOut && offer && (kind === "circle" || offer.stripeId)
+      !record.optedOut && offer && (kind !== "promo" || offer.stripeId)
         ? invitation(record, kind).preview
         : null,
   };
@@ -264,7 +331,11 @@ export async function send(id: string, kind: Kind, digest: string) {
           digest,
           started: prior?.started ?? now,
           attempted: now,
-          ...(prior && !prior.template ? {} : { template: "founder" }),
+          ...(prior
+            ? prior.template
+              ? { template: prior.template }
+              : {}
+            : { template: "branded" }),
           ...(prior ? { retry: true } : {}),
         },
       },

@@ -18,6 +18,7 @@ function load(file, dependencies = {}) {
   const localRequire = (id) => {
     if (id in dependencies) return dependencies[id];
     if (id === "./NumberField") return load("src/components/NumberField.tsx");
+    if (id === "./emailLayout") return load("src/lib/emailLayout.ts", {"./company":company,"./outreach":load("src/lib/outreach.ts")});
     if (id.startsWith(".")) throw Error("Missing fixture: " + id);
     return require(id);
   };
@@ -957,7 +958,11 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     assert.ok(preview.html.includes(company.ownershipNotice));
     assert.ok(preview.text.includes(company.ownershipNotice));
     assert.ok(preview.html.includes(encodeURIComponent(preview.share)));
-    assert.ok(!preview.html.includes("<img"));
+    assert.ok(preview.html.includes("&lt;img src=x&gt; Nice to meet you."));
+    assert.deepEqual(Array.from(preview.html.matchAll(/<img [^>]*src="([^"]+)"/g),m=>m[1]),[
+      outreach.site+"/email/mark.png",outreach.site+"/email/closing-keys.jpg"
+    ]);
+    assert.equal((preview.html.match(/<img\b/g)||[]).length,2);
     assert.ok(!preview.text.includes("PRIVATE"));
     assert.ok(!preview.share.includes("unsubscribe"));
     await assert.rejects(api.send(id,"circle",preview.digest),/permission/);
@@ -1012,12 +1017,16 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
       const pending = await read();
       assert.equal(pending.contact.circle.delivery.failed,true);
       assert.equal(pending.preview.digest,pending.contact.circle.delivery.digest);
+      await assert.rejects(store.compose(testId,"circle",{subject:"Other",body:""},pending.preview.digest),/unconfirmed/);
       global.fetch = rejectDomain;
       await assert.rejects(attempt(),/23 hours/);
       assert.equal((await read()).contact.circle.delivery.started,pending.contact.circle.delivery.started);
       process.env.RESEND_FROM = "owner@example.test";
       await assert.rejects(attempt(),/locked/);
       const legacy = docs.get("privatePrograms/closingCircle/contacts/"+testId);
+      legacy.circle.delivery.template="founder";
+      assert.match((await read()).preview.text,/David\nFounder, Agent Money Tracker/);
+      assert.doesNotMatch((await read()).preview.html,/closing-keys/);
       delete legacy.circle.delivery.template;
       assert.match((await read()).preview.text,/David\nAgent Money Tracker/);
       assert.doesNotMatch((await read()).preview.html,/Founder,/);
@@ -1049,6 +1058,9 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     await api.prepare(id,"promo",30);
     assert.equal(codes.length,1);
     const promo = await api.view(id,"promo");
+    assert.ok(promo.preview.html.includes("/email/sold-sign.jpg"));
+    assert.ok(promo.preview.html.includes('href="'+promo.preview.link+'"'));
+    assert.ok(promo.preview.text.includes(codes[0].code));
     assert.ok(promo.preview.html.includes(company.ownershipNotice));
     assert.ok(promo.preview.text.includes(company.ownershipNotice));
     assert.equal(promo.preview.link,outreach.site+"/signup?plan=monthly#promo="+codes[0].code);
@@ -1076,4 +1088,69 @@ test("CRM restricts access, reuses links, previews safely and sends once", async
     assert.equal((await api.view(id,"circle")).preview,null);
     assert.equal(sent.length,1);
   } finally { process.env = env; }
+});
+
+test("Branded email drafts bind the preview, contact, offer, and each confirmed send",async()=>{
+  const {deps,docs}=fixture();
+  const env=process.env;
+  process.env={...env,RESEND_API_KEY:"fake",RESEND_FROM:"David <me@example.test>",OUTREACH_POSTAL_ADDRESS:"Example office",CIRCLE_OPERATOR_EMAIL:"admin@example.test"};
+  try {
+    const circle=deps["@/lib/closingCircle"],outreach=load("src/lib/outreach.ts");
+    const mail=load("src/lib/invitation.ts",{"server-only":{},"./outreach":outreach,"./company":company});
+    const submitted=[];
+    const api=load("src/lib/outreachStore.ts",{
+      "server-only":{},"./closingCircle":circle,"./outreach":outreach,
+      "./firebaseAdmin":deps["../../../../lib/firebaseAdmin"],"./stripe":{stripe:null},
+      "./invitation":{...mail,deliver:async m=>{submitted.push(m);return "receipt-"+submitted.length}}
+    });
+    const handler=load("src/app/api/admin/contacts/route.ts",{
+      "@/lib/closingCircle":circle,"@/lib/invitation":mail,"@/lib/outreachStore":api,
+      "@/lib/billingIdentity":{billingIdentity:async()=>({email:"admin@example.test",email_verified:true})}
+    }).POST;
+    const contact={email:"jordan@example.test",name:"Jordan A",intro:"Nice meeting you.",notes:"PRIVATE",brokerage:"",permission:false};
+    const id=await api.save(contact);
+    const draft={subject:"Checking in",body:"Hi <script>alert(1)</script>\nSee you soon!"};
+    const call=async body=>handler({json:async()=>({id,kind:"note",...body})});
+    await assert.rejects(api.compose(id,"note",{...draft,subject:"test\r\nBcc: x@y.com"}),/single-line/);
+    await assert.rejects(api.compose(id,"note",{...draft,body:" "}),/message/);
+    await api.compose(id,"note",draft);
+    const note=(await api.view(id,"note")).preview;
+    assert.ok(note.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;<br>"));
+    assert.doesNotMatch(note.html,/PRIVATE|<script>|\/r\/|discount|invalid date/i);
+    assert.ok(note.text.includes(draft.body));
+    assert.match(note.html,/unsubscribe\?key=/);
+    await assert.rejects(api.send(id,"note",note.digest),/permission/);
+    await api.save({...contact,permission:true},id);
+    assert.equal((await call({action:"send",digest:note.digest})).status,400);
+    assert.equal(submitted.length,0);
+    assert.equal((await call({action:"send",digest:note.digest,confirmed:true})).status,200);
+    assert.equal(submitted[0].payload.html,note.html);
+    assert.equal(submitted[0].payload.text,note.text);
+    await assert.rejects(api.compose(id,"note",draft,note.digest),/changed/);
+    await api.compose(id,"note",draft,note.digest,"receipt-1");
+    const next=await api.view(id,"note");
+    assert.notEqual(next.preview.digest,note.digest);
+    assert.equal(next.contact.recent[0].messageId,"receipt-1");
+    await assert.rejects(api.send(id,"note",note.digest),/changed/);
+    await api.prepare(id,"circle");
+    const view=async()=>(await api.view(id,"circle")).preview;
+    const original=await view();
+    await api.compose(id,"circle",{subject:"Your personal link",body:"Great meeting you!"},original.digest);
+    const edited=await view();
+    assert.equal(edited.subject,"Your personal link");
+    assert.equal(edited.link,original.link);
+    assert.ok(edited.html.includes("Great meeting you!"));
+    await assert.rejects(api.send(id,"circle",original.digest),/changed/);
+    await api.send(id,"circle",edited.digest);
+    await api.compose(id,"circle",edited,edited.digest,"receipt-2");
+    const again=await view();
+    assert.equal(again.link,original.link);
+    assert.notEqual(again.digest,edited.digest);
+    await api.send(id,"circle",again.digest);
+    await assert.rejects(api.send(id,"circle",again.digest),/already sent/);
+    assert.equal(submitted.length,3);
+    docs.get("privatePrograms/closingCircle/contacts/"+id).optedOut=true;
+    await assert.rejects(api.compose(id,"note",draft,next.preview.digest),/unsubscribed/);
+    await assert.rejects(api.send(id,"note",next.preview.digest),/unsubscribed/);
+  }finally{process.env=env;}
 });
