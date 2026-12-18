@@ -24,6 +24,58 @@
 }
 .top {
   margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.batch {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 32px;
+  margin-top: 18px;
+}
+.batch fieldset {
+  min-width: 0;
+}
+.crm .batch h3 {
+  margin: 0;
+}
+.crm label.check {
+  display: flex;
+  align-items: center;
+}
+.candidates {
+  max-height: 340px;
+  overflow: auto;
+}
+.candidates label {
+  border-bottom: 1px solid #dbe6dd;
+  padding-bottom: 10px;
+}
+.candidates small {
+  display: block;
+  color: #496257;
+  font-weight: 500;
+}
+.recipients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recipients button {
+  background: #edf6e9;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  max-width: 100%;
+}
+.recipients button[aria-pressed="true"] {
+  background: #153f31;
+  color: white;
+}
+@media (max-width: 760px) {
+  .batch {
+    grid-template-columns: 100%;
+    gap: 8px;
+  }
 }
 .crm h1,
 .crm h2,
@@ -74,7 +126,7 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: minmax(265px, 32%) 1fr;
+  grid-template-columns: minmax(265px, 30%) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
@@ -215,7 +267,7 @@
 }
 .options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 22px 0;
 }
@@ -269,27 +321,118 @@
   text-decoration: underline;
   flex-shrink: 0;
 }
+.ticket summary {
+  font-weight: 750;
+}
+.ticket[open] summary {
+  margin-bottom: 12px;
+}
+.crm .previewTitle {
+  margin: 0;
+}
+.envelope {
+  padding: 18px;
+  background: white;
+}
+.envelope dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  font-size: 13px;
+}
+.envelope dt {
+  color: #597064;
+}
+.formats,
+.copyRow,
+.history a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.formats {
+  padding: 8px;
+  justify-content: center;
+  border-block: 1px solid #d8e1da;
+}
+.formats button,
+.copyRow button {
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.formats button[aria-pressed="true"] {
+  background: #153f31;
+  color: white;
+}
+.copyRow {
+  margin: -10px 0 12px;
+  gap: 0;
+}
+.copyRow button:hover,
+.formats button[aria-pressed="false"]:hover {
+  background: #edf6e9;
+}
+.history {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid #d8e1da;
+  font-size: 14px;
+}
+.history summary svg {
+  display: inline;
+  vertical-align: middle;
+}
+.history a {
+  padding: 10px 0;
+  border-top: 1px solid #e3ebe5;
+  font-weight: 650;
+}
+.history time {
+  margin-left: auto;
+  font-size: 12px;
+}
 .ticket code {
   font-size: 13px;
   user-select: all;
 }
 .message {
   border: 1px solid #d8e1da;
+  padding: 0;
+  overflow: hidden;
+  background: #f0f4ee;
 }
 .message iframe {
   display: block;
   width: 100%;
-  height: 390px;
+  height: clamp(460px, 70vh, 800px);
   border: 0;
 }
-.message p {
+.message iframe.phone {
+  max-width: 375px;
+  margin: auto;
+  box-shadow: 0 0 0 1px #d8e1da;
+}
+.message pre {
   white-space: pre-wrap;
-  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+  max-height: 65vh;
+  overflow: auto;
+  padding: 18px;
+  background: white;
+  font: 14px/1.55 monospace;
 }
 .message strong {
   display: block;
   margin-bottom: 16px;
   font-size: 16px;
+}
+@media (max-width: 950px) {
+  .options button {
+    padding: 10px;
+    font-size: 14px;
+  }
 }
 @media (max-width: 760px) {
   .grid,
@@ -333,7 +476,37 @@
   .row {
     flex-wrap: wrap;
   }
+  .message {
+    margin-inline: -12px;
+  }
+  .formats {
+    padding: 5px;
+    gap: 2px;
+  }
+  .formats button,
+  .copyRow button {
+    padding: 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .options button {
+    padding: 10px 6px;
+    align-content: start;
+    font-size: 13px;
+  }
+  .options small {
+    font-size: 11px;
+  }
   .actions button {
     flex-grow: 1;
+  }
+}
+@media (max-width: 380px) {
+  .options small,
+  .formats svg {
+    display: none;
+  }
+  .options button {
+    font-size: 12px;
   }
 }

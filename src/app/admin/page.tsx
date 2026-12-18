@@ -22,6 +22,8 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { continueWithGoogle, signInFailure } from "@/lib/signIn";
 import {
   discounts,
+  followupAt,
+  recruitingReady,
   retryWindow,
   unavailable,
   type Contact,
@@ -31,6 +33,8 @@ import {
   type Settings,
 } from "@/lib/outreach";
 import s from "./crm.module.css";
+import { EmailEditor, MessagePreview, RecentEmails } from "./mail";
+import RecruitingDesk from "./RecruitingDesk";
 
 const date = (time: number) =>
   new Date(time).toLocaleDateString("en-US", {
@@ -45,15 +49,21 @@ const status = (c: Contact) =>
       ? "Redeemed"
       : c.circle?.converted
         ? "Claimed"
-        : c.circle?.delivery?.accepted || c.promo?.delivery?.accepted
+        : c.recruit?.delivery?.accepted ||
+            c.circle?.delivery?.accepted ||
+            c.promo?.delivery?.accepted ||
+            c.note?.delivery?.accepted ||
+            c.recent?.length
           ? "Sent"
-          : c.circle || c.promo?.stripeId
+          : c.circle || c.promo?.stripeId || c.note || c.recruit
             ? "Prepared"
             : "New";
 const defaultKind = (c: Contact) =>
-  c.promo && (!c.circle || c.promo.created > c.circle.created)
-    ? "promo"
-    : "circle";
+  c.note && !c.note.delivery?.accepted
+    ? "note"
+    : c.promo && (!c.circle || c.promo.created > c.circle.created)
+      ? "promo"
+      : "circle";
 
 class AccessDenied extends Error {}
 
@@ -139,6 +149,7 @@ export default function Admin() {
 }
 
 function Desk({ user }: { user: User }) {
+  const [batch, setBatch] = useState<{ initial?: Contact }>();
   const [denied, setDenied] = useState(false);
   const [settings, setSettings] = useState<Settings>();
   const [rows, setRows] = useState<Contact[]>([]);
@@ -150,6 +161,7 @@ function Desk({ user }: { user: User }) {
   const [percent, setPercent] = useState(20);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -178,6 +190,7 @@ function Desk({ user }: { user: User }) {
   }
   function selectNew() {
     reset();
+    setComposing(false);
     setContact(undefined);
     setPreview(null);
     setKind("circle");
@@ -189,6 +202,7 @@ function Desk({ user }: { user: User }) {
     id = contact?.id,
     choice = kind,
     details?: Details,
+    draft?: { subject: string; body: string },
   ) {
     reset();
     setBusy(true);
@@ -198,6 +212,9 @@ function Desk({ user }: { user: User }) {
         id,
         kind: choice,
         details,
+        draft,
+        previousId: contact?.[choice]?.delivery?.messageId,
+        confirmed: action === "send" && confirm,
         percent,
         digest: preview?.digest,
       });
@@ -210,6 +227,7 @@ function Desk({ user }: { user: User }) {
       setContact(next);
       if (action === "view" && id !== contact?.id) window.scrollTo(0, 0);
       setPreview(data.preview);
+      setComposing(false);
       setKind(choice);
       setEditing(false);
       if (action === "save") {
@@ -220,9 +238,28 @@ function Desk({ user }: { user: User }) {
       if (action === "send")
         setNotice("Resend accepted the invitation for " + next.email + ".");
       if (action === "prepare") setNotice("Ready to review. No email sent.");
+      if (action === "compose")
+        setNotice("Draft saved. Review the email below before sending.");
       if (action === "refresh") setNotice("Status updated.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
+      if (action === "send") {
+        // An uncertain send may have created a lock even if the response was lost.
+        try {
+          const latest = await request(user, {
+            action: "view",
+            id,
+            kind: choice,
+          });
+          setContact(latest.contact);
+          setPreview(latest.preview);
+          setRows((old) => old.map((c) => (c.id === id ? latest.contact : c)));
+        } catch {
+          setError(
+            "Reopen the contact and check Resend activity before trying again.",
+          );
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -260,12 +297,40 @@ function Desk({ user }: { user: User }) {
       ),
   );
   const offer = contact?.[kind];
+  const due = rows.filter((c) =>
+    recruitingReady(c, "followup", Date.now()),
+  ).length;
+  const followAt = contact && followupAt(contact);
+  if (batch)
+    return (
+      <RecruitingDesk
+        contacts={rows}
+        initial={batch.initial}
+        configured={!settings.missing.length}
+        request={(body) => request(user, body)}
+        update={(changed) =>
+          setRows((old) => [
+            ...changed,
+            ...old.filter((c) => !changed.some((r) => r.id === c.id)),
+          ])
+        }
+        close={() => {
+          reset();
+          setBatch(undefined);
+          setContact(undefined);
+          setEditing(false);
+          setComposing(false);
+          setPreview(null);
+        }}
+      />
+    );
   const delivery = offer?.delivery;
   const retryUntil = delivery ? delivery.started + retryWindow : 0;
   const locked =
     !!delivery &&
     (delivery.digest !== preview?.digest || Date.now() >= retryUntil);
   const circle = kind === "circle";
+  const note = kind === "note";
   const disabled = !!offer && unavailable(offer);
   const active = editing || !!contact;
   const feedback = (
@@ -289,9 +354,18 @@ function Desk({ user }: { user: User }) {
           <p className={s.kicker}>Admin workspace</p>
           <h1>Agent CRM</h1>
         </div>
-        <button className="action small" disabled={busy} onClick={selectNew}>
-          <Plus size={18} /> New contact
-        </button>
+        <div className={s.actions}>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => setBatch({})}
+          >
+            Recruit agents · CSV {due > 0 && "· " + due + " due"}
+          </button>
+          <button className="action small" disabled={busy} onClick={selectNew}>
+            <Plus size={18} /> New contact
+          </button>
+        </div>
       </div>
       {settings.missing.length > 0 && (
         <details className={s.setup}>
@@ -389,8 +463,8 @@ function Desk({ user }: { user: User }) {
             >
               <h2>{contact ? "Edit contact" : "Add an agent"}</h2>
               <p>
-                Save their details, then choose a partner link or a Stripe
-                offer.
+                Save their details, then send an invitation, discount or
+                personal email.
               </p>
               <fieldset disabled={busy} className={s.fields}>
                 <label>
@@ -516,8 +590,55 @@ function Desk({ user }: { user: User }) {
                 </p>
               ) : (
                 <>
+                  <div className={s.ticket}>
+                    <strong>Recruiting</strong>
+                    <p>
+                      {contact.followup?.delivery?.accepted
+                        ? "Follow-up sent"
+                        : contact.skipFollowup
+                          ? "Follow-up skipped"
+                          : followAt
+                            ? "Follow-up due " +
+                              new Date(followAt).toLocaleString()
+                            : "Invite this agent to calculate their take-home."}
+                    </p>
+                    {!contact.permission ? (
+                      <p>Edit the contact to confirm email permission.</p>
+                    ) : (
+                      (!contact.recruit?.delivery?.accepted || !!followAt) && (
+                        <div className={s.actions}>
+                          {(!followAt || followAt <= Date.now()) && (
+                            <button
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() => setBatch({ initial: contact })}
+                            >
+                              {followAt
+                                ? "Review follow-up"
+                                : "Prepare recruiting email"}
+                            </button>
+                          )}
+                          {!!followAt && !contact.followup?.delivery && (
+                            <button
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    "Skip this contact’s three-day follow-up?",
+                                  )
+                                )
+                                  void run("skip");
+                              }}
+                            >
+                              Skip follow-up
+                            </button>
+                          )}
+                        </div>
+                      )
+                    )}
+                  </div>
                   <div className={s.options}>
-                    {(["circle", "promo"] as Kind[]).map((k) => (
+                    {(["circle", "promo", "note"] as Kind[]).map((k) => (
                       <button
                         key={k}
                         disabled={busy}
@@ -526,23 +647,50 @@ function Desk({ user }: { user: User }) {
                       >
                         {k === "circle" ? (
                           <CircleDollarSign />
+                        ) : k === "note" ? (
+                          <Mail />
                         ) : (
                           <TicketPercent />
                         )}
                         <strong>
-                          {k === "circle" ? "Closing Circle" : "Stripe promo"}
+                          {k === "circle"
+                            ? "Closing Circle"
+                            : k === "note"
+                              ? "Email"
+                              : "Stripe promo"}
                         </strong>
                         <small>
                           {contact[k]?.delivery?.accepted
                             ? "Sent " + date(contact[k]!.delivery!.accepted!)
                             : k === "circle"
                               ? "Earn 30% recurring"
-                              : "One-time discount"}
+                              : k === "note"
+                                ? "Personal note"
+                                : "One-time discount"}
                         </small>
                       </button>
                     ))}
                   </div>
-                  {!preview ? (
+                  {composing || (note && !preview) ? (
+                    <EmailEditor
+                      key={contact.id + kind}
+                      contact={contact}
+                      kind={kind}
+                      preview={preview}
+                      busy={busy}
+                      onCancel={
+                        preview
+                          ? () => {
+                              reset();
+                              setComposing(false);
+                            }
+                          : undefined
+                      }
+                      onPreview={(draft) =>
+                        run("compose", contact.id, kind, undefined, draft)
+                      }
+                    />
+                  ) : !preview ? (
                     <>
                       <h3>
                         {circle
@@ -600,85 +748,100 @@ function Desk({ user }: { user: User }) {
                   ) : (
                     offer && (
                       <>
-                        <div className={s.ticket}>
-                          <div className={s.row}>
-                            <strong>
+                        {!note && (
+                          <details className={s.ticket}>
+                            <summary>
                               {circle
-                                ? offer.converted
-                                  ? "Partner claimed"
-                                  : "Personal referral link"
-                                : offer.converted
-                                  ? "Redeemed"
-                                  : disabled
-                                    ? "Unavailable"
-                                    : offer.percent +
-                                      "% off · Expires " +
-                                      date(offer.expires!)}
-                            </strong>
-                            <button
-                              disabled={busy}
-                              onClick={() => run("refresh")}
-                            >
-                              <RefreshCw size={14} /> Check{" "}
-                              {circle ? "claim" : "redemption"}
-                            </button>
-                          </div>
-                          {!circle && (
+                                ? "Partner link & sharing tools"
+                                : "Promo code & offer link"}
+                            </summary>
                             <div className={s.row}>
-                              <code>{offer.code}</code>
+                              <strong>
+                                {circle
+                                  ? offer.converted
+                                    ? "Partner claimed"
+                                    : "Personal referral link"
+                                  : offer.converted
+                                    ? "Redeemed"
+                                    : disabled
+                                      ? "Unavailable"
+                                      : offer.percent +
+                                        "% off · Expires " +
+                                        date(offer.expires!)}
+                              </strong>
                               <button
-                                disabled={!!disabled}
-                                onClick={() => copy(offer.code)}
+                                disabled={busy}
+                                onClick={() => run("refresh")}
                               >
-                                <Copy size={14} /> Copy code
+                                <RefreshCw size={14} /> Check{" "}
+                                {circle ? "claim" : "redemption"}
                               </button>
                             </div>
-                          )}
-                          <div className={s.row}>
-                            <code>{preview.link}</code>
-                            <button
-                              disabled={!!disabled}
-                              onClick={() => copy(preview.link)}
-                            >
-                              <Copy size={14} /> Copy link
-                            </button>
-                          </div>
-                          {circle && (
-                            <button onClick={() => copy(preview.share)}>
-                              <Copy size={14} /> Copy share message
-                            </button>
-                          )}
-                        </div>
+                            {!circle && (
+                              <div className={s.row}>
+                                <code>{offer.code}</code>
+                                <button
+                                  disabled={!!disabled}
+                                  onClick={() => copy(offer.code)}
+                                >
+                                  <Copy size={14} /> Copy code
+                                </button>
+                              </div>
+                            )}
+                            <div className={s.row}>
+                              <code>{preview.link}</code>
+                              <button
+                                disabled={!!disabled}
+                                onClick={() => copy(preview.link)}
+                              >
+                                <Copy size={14} /> Copy link
+                              </button>
+                            </div>
+                            {circle && (
+                              <button onClick={() => copy(preview.share)}>
+                                <Copy size={14} /> Copy share message
+                              </button>
+                            )}
+                          </details>
+                        )}
                         {delivery?.accepted ? (
-                          <p className={s.notice}>
-                            <Check size={16} /> Accepted by Resend on{" "}
-                            {date(delivery.accepted)} · {delivery.messageId}
-                          </p>
+                          <>
+                            <p className={s.notice}>
+                              <Check size={16} /> Accepted by Resend on{" "}
+                              {date(delivery.accepted)} · {delivery.messageId}
+                            </p>
+                            {!disabled && (
+                              <button
+                                disabled={busy}
+                                className="secondary"
+                                onClick={() => {
+                                  reset();
+                                  setComposing(true);
+                                }}
+                              >
+                                <Mail size={16} />
+                                {note
+                                  ? "Write another email"
+                                  : "Prepare a resend"}
+                              </button>
+                            )}
+                          </>
                         ) : (
                           !disabled && (
                             <>
-                              <h3>
-                                <Mail size={18} /> Email preview
-                              </h3>
-                              <div className={s.message}>
-                                <p>From {preview.from}</p>
-                                <p>Reply-To {preview.replyTo}</p>
-                                <p>To {contact.email}</p>
-                                <strong>{preview.subject}</strong>
-                                <iframe
-                                  title="Invitation preview"
-                                  sandbox=""
-                                  srcDoc={preview.html}
-                                />
-                              </div>
-                              <div className={s.actions}>
-                                <button
-                                  className="secondary"
-                                  onClick={() => copy(preview.text)}
-                                >
-                                  <Copy size={16} /> Copy email
-                                </button>
-                              </div>
+                              <MessagePreview
+                                preview={preview}
+                                email={contact.email}
+                                copy={copy}
+                                edit={
+                                  delivery || busy
+                                    ? undefined
+                                    : () => {
+                                        reset();
+                                        setComposing(true);
+                                      }
+                                }
+                              />
                               {!contact.permission && (
                                 <p>
                                   Edit the contact to confirm email permission
@@ -709,8 +872,14 @@ function Desk({ user }: { user: User }) {
                               {confirm ? (
                                 <div className={s.confirm}>
                                   <strong>
-                                    Send this{" "}
-                                    {circle ? "partner invitation" : "discount"}{" "}
+                                    {offer.edition && !note
+                                      ? "Resend this"
+                                      : "Send this"}{" "}
+                                    {note
+                                      ? "email"
+                                      : circle
+                                        ? "partner invitation"
+                                        : "discount"}{" "}
                                     to {contact.email}?
                                   </strong>
                                   <div className={s.actions}>
@@ -719,7 +888,10 @@ function Desk({ user }: { user: User }) {
                                       disabled={busy || locked}
                                       onClick={() => run("send")}
                                     >
-                                      <Send size={16} /> Confirm send
+                                      <Send size={16} />{" "}
+                                      {offer.edition && !note
+                                        ? "Confirm resend"
+                                        : "Confirm send"}
                                     </button>
                                     <button
                                       className="secondary"
@@ -740,7 +912,10 @@ function Desk({ user }: { user: User }) {
                                   }
                                   onClick={() => setConfirm(true)}
                                 >
-                                  <Send size={16} /> Review & send
+                                  <Send size={16} />{" "}
+                                  {offer.edition && !note
+                                    ? "Review & resend"
+                                    : "Review & send"}
                                 </button>
                               )}
                             </>
@@ -752,6 +927,7 @@ function Desk({ user }: { user: User }) {
                 </>
               )}
               {feedback}
+              <RecentEmails contact={contact} />
             </>
           )}
         </section>

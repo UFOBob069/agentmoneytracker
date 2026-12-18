@@ -2,7 +2,11 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Agent CRM
 
-Sign in with the verified Closing Circle operator account. Open **Agent CRM** from the avatar menu or visit `/admin`. Save a contact, choose **Closing Circle** or **Stripe promo**, then prepare and review the invitation. Only the final **Confirm send** action submits an email. Each contact can receive one invitation of each type. Personal opening lines go in the email. Notes stay in the CRM.
+Sign in with the verified Closing Circle operator account. Open **Agent CRM** from the avatar menu or visit `/admin`. Save a contact and select **Closing Circle**, **Stripe promo** or **Email**. Use **Edit email** to personalize an offer’s subject and opening. The **Email** option sends a personal note with a greeting and founder signature. Private notes stay in the CRM.
+
+**Save & preview** saves a draft without sending. Review the desktop, mobile and plain-text versions. The CRM generates safe branded HTML from plain text and adds the offer details, business address and unsubscribe link. Only **Confirm send** or **Confirm resend** submits a message. Production email images come from `public/email` on the public site.
+
+After Resend accepts a message, **Recent emails** shows up to ten receipts for that contact. **Prepare a resend** reuses the same link or eligible promo and starts a separate draft. A resend requires a fresh confirmation. An uncertain delivery stays locked to its original message and retry window.
 
 - **Closing Circle** reuses the existing personal link if the email was enrolled previously. The recipient can share right away using the prefilled email button. They claim the link by signing up at `/partners#join` with the same verified email.
 - **Stripe promo** creates a real code in the configured Stripe account when you click **Create Stripe code**. It gives 20%, 30% or 50% off one payment, expires after 30 days and can be redeemed once by whoever has the code. The signup link carries it to Checkout. A code redemption does not guarantee payment after a trial.
