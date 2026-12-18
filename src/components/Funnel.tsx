@@ -7,7 +7,7 @@ const marketingPages = ["/", "/my-commission", "/for-agents", "/signup", "/commi
 export default function Funnel() {
   const path = usePathname();
   useEffect(() => {
-    if (!marketingPages.includes(path)) return;
+    if (!marketingPages.includes(path) && !path.startsWith("/calculators/")) return;
     try {
       if (!localStorage.getItem("amt.visitor")) {
         localStorage.setItem("amt.visitor", crypto.randomUUID());

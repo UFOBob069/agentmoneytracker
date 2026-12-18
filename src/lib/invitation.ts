@@ -65,8 +65,12 @@ export function invitation(contact: Contact & { token: string }, kind: Kind) {
   if (!offer || (kind === "promo" && !offer.stripeId))
     throw new InviteError("Prepare this offer first.");
   const circle = kind === "circle";
-  const link =
-    kind === "note"
+  const recruiting = kind === "recruit" || kind === "followup";
+  const link = recruiting
+    ? site +
+      "/my-commission?utm_source=crm&utm_medium=email&utm_campaign=agent_outreach&utm_content=" +
+      kind
+    : kind === "note"
       ? ""
       : site + (circle ? "/r/" : "/signup?plan=monthly#promo=") + offer.code;
   const share = circle
@@ -78,7 +82,10 @@ export function invitation(contact: Contact & { token: string }, kind: Kind) {
     (circle
       ? "Your Closing Circle link is ready"
       : offer.percent + "% off your first Agent Money Tracker payment");
-  const body = offer.draft?.body ?? contact.intro;
+  const body =
+    kind === "recruit"
+      ? [contact.intro, offer.draft?.body].filter(Boolean).join("\n\n")
+      : (offer.draft?.body ?? contact.intro);
   const unsubscribe = site + "/api/outreach/unsubscribe?key=" + contact.token;
   const claim = site + "/partners#join";
   const introduction = [

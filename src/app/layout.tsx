@@ -37,6 +37,7 @@ export default function RootLayout({
         <footer className="wrapper foot">
           <span>© {new Date().getFullYear()} {companyName}</span>
           <Link href="/pricing">Pricing & teams</Link>
+          <Link href="/commission-calculator#tools">Agent calculators</Link>
           <Link href="/partners">Closing Circle partners</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

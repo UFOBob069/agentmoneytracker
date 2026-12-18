@@ -24,6 +24,58 @@
 }
 .top {
   margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.batch {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 32px;
+  margin-top: 18px;
+}
+.batch fieldset {
+  min-width: 0;
+}
+.crm .batch h3 {
+  margin: 0;
+}
+.crm label.check {
+  display: flex;
+  align-items: center;
+}
+.candidates {
+  max-height: 340px;
+  overflow: auto;
+}
+.candidates label {
+  border-bottom: 1px solid #dbe6dd;
+  padding-bottom: 10px;
+}
+.candidates small {
+  display: block;
+  color: #496257;
+  font-weight: 500;
+}
+.recipients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recipients button {
+  background: #edf6e9;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  max-width: 100%;
+}
+.recipients button[aria-pressed="true"] {
+  background: #153f31;
+  color: white;
+}
+@media (max-width: 760px) {
+  .batch {
+    grid-template-columns: 100%;
+    gap: 8px;
+  }
 }
 .crm h1,
 .crm h2,

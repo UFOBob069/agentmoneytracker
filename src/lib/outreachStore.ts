@@ -13,6 +13,9 @@ import {
 } from "./invitation";
 import {
   discounts,
+  followupAt,
+  recruitingReady,
+  type Recruiting,
   retryWindow,
   unavailable,
   type Contact,
@@ -65,6 +68,32 @@ function publicContact(record: RecordData) {
 export async function listContacts() {
   const rows = await contacts.orderBy("updated", "desc").get();
   return rows.docs.map((row) => publicContact(row.data() as RecordData));
+}
+export async function importContacts(rows: Details[], permission: boolean) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 20)
+    throw new InviteError("Choose 1–20 contacts per import.");
+  const unique = new Map(
+    rows.map((row) => {
+      const data = details({ ...row, permission: permission === true });
+      return [hash(data.email), data] as const;
+    }),
+  );
+  return adminDb.runTransaction(async (tx) => {
+    const entries = await Promise.all(
+      [...unique].map(async ([id, data]) => {
+        const ref = contacts.doc(id);
+        return { id, ref, data, exists: (await tx.get(ref)).exists };
+      }),
+    );
+    const added: Contact[] = [];
+    for (const { id, ref, data, exists } of entries) {
+      if (exists) continue;
+      const row = { ...data, id, updated: Date.now() };
+      tx.create(ref, { ...row, token: randomBytes(24).toString("hex") });
+      added.push(row);
+    }
+    return added;
+  });
 }
 export async function save(input: Details, existingId?: string) {
   const data = details(input);
@@ -158,7 +187,8 @@ async function issue(offer: Offer) {
 }
 
 export async function prepare(id: string, kind: Kind, percent?: number) {
-  if (kind === "note") throw new InviteError("Write your message first.");
+  if (kind !== "circle" && kind !== "promo")
+    throw new InviteError("Write your message first.");
   const record = await change(id, (current) => {
     ensureAllowed(current);
     if (kind === "circle" || current.promo) return {};
@@ -189,7 +219,8 @@ export async function prepare(id: string, kind: Kind, percent?: number) {
 }
 
 export async function refresh(id: string, kind: Kind) {
-  if (kind === "note") throw new InviteError("Choose an offer.");
+  if (kind !== "circle" && kind !== "promo")
+    throw new InviteError("Choose an offer.");
   const record = await change(id, () => ({}));
   const offer = record[kind];
   if (!offer) throw new InviteError("Prepare an invitation first.");
@@ -212,15 +243,7 @@ export async function refresh(id: string, kind: Kind) {
   }
 }
 
-// The recipient and all offer details come from the saved contact. An edit
-// cannot release an outstanding attempt or replace a newer preview.
-export async function compose(
-  id: string,
-  kind: Kind,
-  draft: CopyDraft,
-  expected?: string,
-  previousId?: string,
-) {
+function validatedCopy(draft: CopyDraft, required: boolean) {
   if (
     typeof draft?.subject !== "string" ||
     !draft.subject.trim() ||
@@ -232,10 +255,69 @@ export async function compose(
     typeof draft.body !== "string" ||
     draft.body.length > 5000 ||
     draft.body.includes("\0") ||
-    (kind === "note" && !draft.body.trim())
+    (required && !draft.body.trim())
   )
     throw new InviteError("Check your message. Use up to 5,000 characters.");
-  const copy = { subject: draft.subject.trim(), body: draft.body.trim() };
+  return { subject: draft.subject.trim(), body: draft.body.trim() };
+}
+
+// Prepare all previews together. No provider call happens until the operator confirms.
+export async function stage(ids: string[], kind: Recruiting, draft: CopyDraft) {
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 20 ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id))
+  )
+    throw new InviteError("Choose up to 20 different contacts.");
+  const copy = validatedCopy(draft, true);
+  return adminDb.runTransaction(async (tx) => {
+    const entries = await Promise.all(
+      ids.map(async (id) => {
+        const ref = contacts.doc(id);
+        const current = (await tx.get(ref)).data() as RecordData | undefined;
+        if (!current || !recruitingReady(current, kind, Date.now()))
+          throw new InviteError(
+            "A contact is no longer eligible. Refresh the list before continuing.",
+          );
+        const offer: Offer = {
+          code: "",
+          created: Date.now(),
+          draft: copy,
+        };
+        const record = { ...current, [kind]: offer, updated: Date.now() };
+        const preview = invitation(record, kind).preview;
+        return { ref, record, preview };
+      }),
+    );
+    for (const { ref, record } of entries) tx.set(ref, record);
+    return entries.map(({ record, preview }) => ({
+      contact: publicContact(record),
+      preview,
+    }));
+  });
+}
+export async function skipFollowup(id: string) {
+  await change(id, (current) => {
+    if (!followupAt(current) || current.followup?.delivery)
+      throw new InviteError("No pending follow-up.");
+    return { skipFollowup: true };
+  });
+}
+
+// The recipient and all offer details come from the saved contact. An edit
+// cannot release an outstanding attempt or replace a newer preview.
+export async function compose(
+  id: string,
+  kind: Kind,
+  draft: CopyDraft,
+  expected?: string,
+  previousId?: string,
+) {
+  if (kind === "recruit" || kind === "followup")
+    throw new InviteError("Review this in Recruiting.");
+  const copy = validatedCopy(draft, kind === "note");
   await change(id, (current) => {
     ensureAllowed(current);
     const offer = current[kind];
@@ -307,6 +389,11 @@ export async function send(id: string, kind: Kind, digest: string) {
     if (prior?.accepted)
       throw new InviteError("This invitation was already sent.");
     const now = Date.now();
+    if (
+      kind === "followup" &&
+      (!followupAt(current) || followupAt(current) > now)
+    )
+      throw new InviteError("This follow-up is not due.");
     if (
       prior &&
       !prior.failed &&

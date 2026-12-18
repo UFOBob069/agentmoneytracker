@@ -22,6 +22,8 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { continueWithGoogle, signInFailure } from "@/lib/signIn";
 import {
   discounts,
+  followupAt,
+  recruitingReady,
   retryWindow,
   unavailable,
   type Contact,
@@ -32,6 +34,7 @@ import {
 } from "@/lib/outreach";
 import s from "./crm.module.css";
 import { EmailEditor, MessagePreview, RecentEmails } from "./mail";
+import RecruitingDesk from "./RecruitingDesk";
 
 const date = (time: number) =>
   new Date(time).toLocaleDateString("en-US", {
@@ -46,12 +49,13 @@ const status = (c: Contact) =>
       ? "Redeemed"
       : c.circle?.converted
         ? "Claimed"
-        : c.circle?.delivery?.accepted ||
+        : c.recruit?.delivery?.accepted ||
+            c.circle?.delivery?.accepted ||
             c.promo?.delivery?.accepted ||
             c.note?.delivery?.accepted ||
             c.recent?.length
           ? "Sent"
-          : c.circle || c.promo?.stripeId || c.note
+          : c.circle || c.promo?.stripeId || c.note || c.recruit
             ? "Prepared"
             : "New";
 const defaultKind = (c: Contact) =>
@@ -145,6 +149,7 @@ export default function Admin() {
 }
 
 function Desk({ user }: { user: User }) {
+  const [batch, setBatch] = useState<{ initial?: Contact }>();
   const [denied, setDenied] = useState(false);
   const [settings, setSettings] = useState<Settings>();
   const [rows, setRows] = useState<Contact[]>([]);
@@ -292,6 +297,33 @@ function Desk({ user }: { user: User }) {
       ),
   );
   const offer = contact?.[kind];
+  const due = rows.filter((c) =>
+    recruitingReady(c, "followup", Date.now()),
+  ).length;
+  const followAt = contact && followupAt(contact);
+  if (batch)
+    return (
+      <RecruitingDesk
+        contacts={rows}
+        initial={batch.initial}
+        configured={!settings.missing.length}
+        request={(body) => request(user, body)}
+        update={(changed) =>
+          setRows((old) => [
+            ...changed,
+            ...old.filter((c) => !changed.some((r) => r.id === c.id)),
+          ])
+        }
+        close={() => {
+          reset();
+          setBatch(undefined);
+          setContact(undefined);
+          setEditing(false);
+          setComposing(false);
+          setPreview(null);
+        }}
+      />
+    );
   const delivery = offer?.delivery;
   const retryUntil = delivery ? delivery.started + retryWindow : 0;
   const locked =
@@ -322,9 +354,18 @@ function Desk({ user }: { user: User }) {
           <p className={s.kicker}>Admin workspace</p>
           <h1>Agent CRM</h1>
         </div>
-        <button className="action small" disabled={busy} onClick={selectNew}>
-          <Plus size={18} /> New contact
-        </button>
+        <div className={s.actions}>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => setBatch({})}
+          >
+            Recruit agents · CSV {due > 0 && "· " + due + " due"}
+          </button>
+          <button className="action small" disabled={busy} onClick={selectNew}>
+            <Plus size={18} /> New contact
+          </button>
+        </div>
       </div>
       {settings.missing.length > 0 && (
         <details className={s.setup}>
@@ -549,6 +590,53 @@ function Desk({ user }: { user: User }) {
                 </p>
               ) : (
                 <>
+                  <div className={s.ticket}>
+                    <strong>Recruiting</strong>
+                    <p>
+                      {contact.followup?.delivery?.accepted
+                        ? "Follow-up sent"
+                        : contact.skipFollowup
+                          ? "Follow-up skipped"
+                          : followAt
+                            ? "Follow-up due " +
+                              new Date(followAt).toLocaleString()
+                            : "Invite this agent to calculate their take-home."}
+                    </p>
+                    {!contact.permission ? (
+                      <p>Edit the contact to confirm email permission.</p>
+                    ) : (
+                      (!contact.recruit?.delivery?.accepted || !!followAt) && (
+                        <div className={s.actions}>
+                          {(!followAt || followAt <= Date.now()) && (
+                            <button
+                              className="secondary"
+                              disabled={busy}
+                              onClick={() => setBatch({ initial: contact })}
+                            >
+                              {followAt
+                                ? "Review follow-up"
+                                : "Prepare recruiting email"}
+                            </button>
+                          )}
+                          {!!followAt && !contact.followup?.delivery && (
+                            <button
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    "Skip this contact’s three-day follow-up?",
+                                  )
+                                )
+                                  void run("skip");
+                              }}
+                            >
+                              Skip follow-up
+                            </button>
+                          )}
+                        </div>
+                      )
+                    )}
+                  </div>
                   <div className={s.options}>
                     {(["circle", "promo", "note"] as Kind[]).map((k) => (
                       <button

@@ -29,6 +29,100 @@ const ledger = load("src/lib/ledger.ts");
 const { percentageClosing } = load("src/lib/commission.ts");
 const offer = load("src/lib/offer.ts");
 const company = load("src/lib/company.ts");
+test("Seven calculators save the displayed per-deal take-home, including cap crossings",()=>{
+  const commission=load("src/lib/commission.ts");
+  const tools=load("src/lib/agentTools.ts",{"./commission":commission});
+  const {estimateClosing,parseEstimate}=load("src/lib/closingEstimate.ts",{"./commission":commission});
+  const {guides}=load("src/app/calculators/guides.ts");
+  const sitemap=load("src/app/sitemap.ts",{"./calculators/guides":{guides}}).default();
+  const examples={exp:6562.5,kw:6300,real:7248.75,remax:6731.25,tax:1162.5,income:11325,expenses:770};
+  assert.equal(new Set(guides.map(g=>g.slug)).size,7);
+  for(const {model,slug} of guides){
+    assert.ok(sitemap.some(r=>r.url.endsWith("/calculators/"+slug)));
+    const v=tools.defaults(model);
+    const r=tools.calculate(model,v);
+    assert.equal(r.highlight[1],examples[model],model);
+    assert.equal(estimateClosing(parseEstimate(r.estimate)).takeHome,r.takeHome,model);
+    assert.equal(tools.calculate(model,{...v,split:"101"}),null);
+    assert.equal(tools.calculate(model,{...v,price:""}),null);
+  }
+  const calc=(m,v)=>tools.calculate(m,{...tools.defaults(m),...v});
+  assert.equal(calc("kw",{cap:"0",royaltyLeft:"60"}).estimate.fees,"210");
+  assert.equal(calc("real",{paid:"0"}).estimate.fees,"50");
+  assert.equal(calc("real",{paid:"12000",price:"10000"}).estimate.fees,"87.5");
+  assert.equal(calc("exp",{paid:"16200"}).estimate.cap,"0");
+  assert.equal(calc("tax",{saved:"9999"}).highlight[1],0);
+  assert.equal(calc("income",{count:"1"}).highlight[1],5437.5);
+  assert.equal(calc("income",{count:"0"}),null);
+  assert.equal(calc("remax",{count:"1.5"}),null);
+});
+
+test("CSV imports and staged recruiting emails respect consent, timing, previews and opt-outs",async()=>{
+  const {deps,docs}=fixture();
+  const env=process.env, now=Date.now;
+  let time=now();
+  Date.now=()=>time;
+  process.env={...env,RESEND_API_KEY:"fake",RESEND_FROM:"David <me@example.test>",OUTREACH_POSTAL_ADDRESS:"Example office",CIRCLE_OPERATOR_EMAIL:"admin@example.test"};
+  try{
+    const parse=load("src/lib/contactImport.ts",{"./expenseImport":load("src/lib/expenseImport.ts")}).parseContacts;
+    const list=parse('\uFEFFName,Email,Intro,Notes,Permission\r\n"Jordan Lake",J@EXAMPLE.TEST,"Hi, <test>",private,yes\r\nCasey,c@example.test,,,yes');
+    assert.equal(list[0].permission,false);
+    assert.equal(list[0].intro,"Hi, <test>");
+    assert.throws(()=>parse("name,email\na,bad"),/row 2/);
+    assert.throws(()=>parse("name,email\n"+"a,a@b.co\n".repeat(21)),/20/);
+    const outreach=load("src/lib/outreach.ts");
+    const mail=load("src/lib/invitation.ts",{"server-only":{},"./outreach":outreach,"./company":company});
+    const sent=[];
+    const api=load("src/lib/outreachStore.ts",{
+      "server-only":{},"./closingCircle":deps["@/lib/closingCircle"],"./outreach":outreach,
+      "./firebaseAdmin":deps["../../../../lib/firebaseAdmin"],"./stripe":{stripe:null},
+      "./invitation":{...mail,deliver:async m=>{sent.push(m);return "receipt-"+sent.length}}
+    });
+    const post=load("src/app/api/admin/contacts/route.ts",{
+      "@/lib/closingCircle":deps["@/lib/closingCircle"],"@/lib/invitation":mail,"@/lib/outreachStore":api,
+      "@/lib/billingIdentity":{billingIdentity:async()=>({email:"admin@example.test",email_verified:true})}
+    }).POST;
+    const call=body=>post({json:async()=>body});
+    const {added}=await (await call({action:"import",rows:[...list,list[0]],permission:true})).json();
+    assert.equal(added.length,2);
+    assert.equal(added[0].token,undefined);
+    assert.deepEqual(await api.importContacts(list,false),[]);
+    const ids=added.map(c=>c.id);
+    const no=await api.save({...list[1],email:"no@example.test"});
+    const {recruit,followup}=outreach.templates;
+    await assert.rejects(api.stage([no],"recruit",recruit),/eligible/);
+    await assert.rejects(api.stage([ids[0],ids[0]],"recruit",recruit),/different/);
+    await assert.rejects(api.stage(ids,"followup",followup),/eligible/);
+    const {messages}=await (await call({action:"stage",kind:"recruit",ids,draft:recruit})).json();
+    assert.equal(sent.length,0);
+    assert.match(messages[0].preview.html,/Hi, &lt;test&gt;/);
+    assert.match(messages[0].preview.html,/Calculate my take-home/);
+    assert.match(messages[0].preview.text,/my-commission\?utm_source=crm/);
+    assert.doesNotMatch(messages[0].preview.text,/private/);
+    assert.doesNotMatch(messages[1].preview.text,/Jordan/);
+    const attempt={action:"send",id:ids[0],kind:"recruit",digest:messages[0].preview.digest};
+    assert.equal((await call(attempt)).status,400);
+    assert.equal((await call({...attempt,confirmed:true})).status,200);
+    assert.equal((await call({...attempt,confirmed:true})).status,400);
+    await api.send(ids[1],"recruit",messages[1].preview.digest);
+    time+=72*3600000-1;
+    await assert.rejects(api.stage(ids,"followup",followup),/eligible/);
+    time++;
+    const staged=await api.stage(ids,"followup",followup);
+    assert.doesNotMatch(staged[0].preview.text,/Hi, <test>/);
+    assert.match(staged[0].preview.link,/utm_content=followup/);
+    await api.skipFollowup(ids[1]);
+    await assert.rejects(api.send(ids[1],"followup",staged[1].preview.digest),/not due/);
+    const record=docs.get("privatePrograms/closingCircle/contacts/"+ids[0]);
+    record.optedOut=true;
+    await assert.rejects(api.send(ids[0],"followup",staged[0].preview.digest),/unsubscribed/);
+    record.optedOut=false;
+    await api.send(ids[0],"followup",staged[0].preview.digest);
+    await assert.rejects(api.stage([ids[0]],"followup",followup),/eligible/);
+    assert.equal(sent.length,3);
+    assert.deepEqual(sent.map(x=>x.payload.to),[["j@example.test"],["c@example.test"],["j@example.test"]]);
+  }finally{process.env=env;Date.now=now;}
+});
 test("sign-in offers password recovery without disclosing account details and supports switching", async () => {
   const providers = [];
   class GoogleProvider {

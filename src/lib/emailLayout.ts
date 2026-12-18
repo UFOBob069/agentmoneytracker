@@ -35,7 +35,8 @@ type Content = {
 
 export function brandedEmail(m: Content) {
   const circle = m.kind === "circle";
-  const note = m.kind === "note";
+  const recruiting = m.kind === "recruit" || m.kind === "followup";
+  const note = m.kind === "note" || recruiting;
   const title = circle
     ? "Earn 30% for every agent you refer."
     : m.percent + "% off your first payment.";
@@ -72,6 +73,7 @@ export function brandedEmail(m: Content) {
   const signature = "David\nFounder, Agent Money Tracker";
   const text = [
     ...intro,
+    ...(recruiting ? ["Calculate my take-home\n" + m.link] : []),
     ...(note
       ? []
       : [
@@ -101,9 +103,16 @@ export function brandedEmail(m: Content) {
         <td width="42%" class="photo" valign="middle"><img width="252" style="width:100%;height:auto;display:block" src="${site}/email/${circle ? "closing-keys" : "sold-sign"}.jpg" alt=""></td>
       </tr></table>
     </td></tr>`;
-  const offer = note
-    ? ""
-    : `
+  const offer = recruiting
+    ? `
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 8px"><tr>
+      <td bgcolor="#ffda56" style="border-radius:10px;border:1px solid #173b2c;mso-padding-alt:14px 22px">
+        <a href="${escape(m.link)}" style="display:inline-block;padding:14px 22px;color:#123729;text-decoration:none;font:bold 16px/20px Arial,sans-serif">Calculate my take-home &rarr;</a>
+      </td>
+    </tr></table>`
+    : note
+      ? ""
+      : `
     <p style="margin:0 0 20px">${escape(detail)}</p>
     <table ${table} style="background:#eff6eb;border-radius:16px;border:1px solid #d6e4d1"><tr>
       <td align="${circle ? "left" : "center"}" style="${font};padding:21px;color:#113f31">

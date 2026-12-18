@@ -1,4 +1,4 @@
-export function parseExpenseCsv(input: string) {
+export function csvRows(input: string) {
   const rows: string[][] = [];
   let row: string[] = [],
     field = "",
@@ -50,6 +50,10 @@ export function parseExpenseCsv(input: string) {
   }
   if (quoted) throw Error("Unclosed quotation mark in CSV.");
   finishRow();
+  return rows;
+}
+export function parseExpenseCsv(input: string) {
+  const rows = csvRows(input);
   const headers = rows.shift()?.map((h) => h.toLowerCase()) ?? [];
   const amountIndex = headers.includes("cash expense")
     ? headers.indexOf("cash expense")

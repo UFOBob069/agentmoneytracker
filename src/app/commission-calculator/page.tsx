@@ -1,4 +1,5 @@
 import ClosingCalculator from "../../components/ClosingCalculator";
+import Directory from "../calculators/Directory";
 export const metadata = {
   title: "Real estate commission split and cap calculator",
   description:
@@ -20,6 +21,13 @@ export default function Calculator() {
         only $600 remains before your cap, enter $600 above. The remaining
         $2,025 stays with you before fees and reserves.
       </p>
+      <h2 id="tools" className="scroll-mt-28">
+        Calculators by brokerage and goal
+      </h2>
+      <p>
+        Use your office agreement or plan for expenses, taxes and slower months.
+      </p>
+      <Directory />
     </main>
   );
 }

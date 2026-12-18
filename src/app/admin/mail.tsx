@@ -198,13 +198,21 @@ export function EmailEditor({
 }
 
 const labels = {
+  recruit: "Recruiting email",
+  followup: "Three-day follow-up",
   note: "Personal email",
   promo: "Stripe promo",
   circle: "Closing Circle",
 };
 export function RecentEmails({ contact }: { contact: Contact }) {
   const history: MailReceipt[] = [...(contact.recent || [])];
-  for (const kind of ["circle", "promo", "note"] as const) {
+  for (const kind of [
+    "circle",
+    "promo",
+    "note",
+    "recruit",
+    "followup",
+  ] as const) {
     const d = contact[kind]?.delivery;
     if (d?.accepted && d.messageId)
       history.push({ kind, accepted: d.accepted, messageId: d.messageId });
